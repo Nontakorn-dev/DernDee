@@ -1,13 +1,12 @@
 // Public entry: mount the StepD exercise games into any element.
 //
-//   const app = createGamificationApp(el, { assetBase: '/gamification/', stylesheetUrl, onExit, onSessionComplete })
+//   const app = createGamificationApp(el, { sensors, assetBase: '/gamification/', stylesheetUrl, onExit, onSessionComplete })
 //   await app.ready;            // resolves once the hub is on screen (or the app was disposed)
-//   app.pushSensorFrame(frame)  // optional: frames from a host-owned sensor pipeline
 //   app.dispose()               // safe at any time, also while ready is still pending
 //
 // The app lives in an open shadow root with its own stylesheet, so the host page's CSS (Tailwind
 // preflight, global resets) and the game's CSS never touch each other.
-import { createScope } from './core/scope.js';
+import { createScope } from '../lib/scope.js';
 import { setStoragePrefix } from './core/store.js';
 import { voiceGuide } from './ui/voice.js';
 import { GameApp } from './app.js';
@@ -32,9 +31,10 @@ function liveMotion(scope) {
 }
 
 export function createGamificationApp(container, {
-  assetBase = '', stylesheetUrl = 'styles.css', storagePrefix = 'rehab.', patient = null, onExit = null,
+  sensors, assetBase = '', stylesheetUrl = 'styles.css', storagePrefix = 'rehab.', patient = null, onExit = null,
   onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false,
 } = {}) {
+  if (!sensors) throw new Error('createGamificationApp needs the host sensor hub (options.sensors)');
   const scope = createScope('gamification');
   setStoragePrefix(storagePrefix);
   voiceGuide.setBase(assetBase);
@@ -72,9 +72,9 @@ export function createGamificationApp(container, {
     // wait for the stylesheet (layout maths need it), but never forever
     await Promise.race([loaded, scope.sleep(4000)]);
     if (scope.disposed) return null;
-    app = new GameApp(root, { scope, assetBase, motion, forceWebGL, onExit, onSessionComplete, deepLink, patient: { ...(patient || {}), name: patientName } });
+    app = new GameApp(root, { scope, sensors, assetBase, motion, forceWebGL, onExit, onSessionComplete, deepLink, patient: { ...(patient || {}), name: patientName } });
     // registered after the app's own parts, so it runs first on dispose: an open game is closed (and a
-    // partial set saved with its sensor list) while the sensor hub still exists
+    // partial set saved with its sensor list) and the sensor stream released
     scope.add(() => app.dispose());
     await app.init();
     return scope.disposed ? null : api;
@@ -83,7 +83,6 @@ export function createGamificationApp(container, {
   const api = {
     ready,
     get disposed() { return scope.disposed; },
-    pushSensorFrame(frame) { app?.input.pushDevice(frame); },
     // the greeting name can change without remounting (and restarting) an open game
     setPatientName(name) { patientName = String(name || ''); app?.hub.setPatientName(patientName); },
     setReducedMotion(on) { motion.forced = !!on; paintMotion(); },

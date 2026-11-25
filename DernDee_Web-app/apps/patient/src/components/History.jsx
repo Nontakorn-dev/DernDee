@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
 import { fetchPatientHistorySessions } from '@shared/services/sessionService.js';
-import { fetchTrailQuestDays } from '@trail/lib/trailQuestCloud';
-import { DailyScoreBoard } from '@patient/components/history/DailyScoreBoard.jsx';
 import {
     ArrowLeft,
     Search,
@@ -54,7 +52,6 @@ const History = () => {
     const [showFilterModal, setShowFilterModal] = useState(false);
     const [sortBy, setSortBy] = useState('Date');
     const [historyData, setHistoryData] = useState([]);
-    const [dailyDays, setDailyDays] = useState([]);
     const [filteredData, setFilteredData] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -72,18 +69,13 @@ const History = () => {
             }
 
             try {
-                const [sessions, trailDays] = await Promise.all([
-                    fetchPatientHistorySessions(user.uid),
-                    fetchTrailQuestDays(user.uid).catch(() => []),
-                ]);
+                const sessions = await fetchPatientHistorySessions(user.uid);
                 setHistoryData(sessions);
                 setFilteredData(sessions);
-                setDailyDays(trailDays);
             } catch (error) {
                 console.error("Error fetching history:", error);
                 setHistoryData([]);
                 setFilteredData([]);
-                setDailyDays([]);
             } finally {
                 setLoading(false);
             }
@@ -194,18 +186,6 @@ const History = () => {
         });
     };
 
-    const formatDateTime = (timestamp) => {
-        if (!timestamp) return '';
-        const date = timestamp instanceof Date ? timestamp : timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-        return date.toLocaleString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    };
-
 
     const handleSortChange = (sortOption) => {
         setSortBy(sortOption);
@@ -251,8 +231,6 @@ const History = () => {
             <main className="p-3 sm:p-4 lg:p-6 pb-6 max-w-7xl mx-auto">
                 {/* Title Section */}
                 <div className="mb-4 sm:mb-6">
-                    <DailyScoreBoard days={dailyDays} />
-
                     <div className="mb-4 mt-1">
                         <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold text-gray-900 break-words">
                             Therapy Measurement History

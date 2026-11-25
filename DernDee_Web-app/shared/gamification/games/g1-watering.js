@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { C, V, group, cyl, ball, torus, lathe, flower, Track, basic, mat, halo, clamp, damp, lerp, ease, easeOutBack, rad } from '../core/kit.js';
+import { C, V, group, cyl, ball, torus, lathe, flower, Track, basic, halo, clamp, damp, lerp, ease, easeOutBack, rad } from '../core/kit.js';
 import { SEATED } from '../core/body.js';
 import { oneD, band, pc, sec, score3 } from './common.js';
-import { tilt } from '../sensor/channels.js';
+import { tilt } from '../core/signals.js';
 
 // Rectus abdominis — seated forward lean. Leaning tips the big watering can; the dotted
 // arc is the path of the spout and the glowing band is where water pours. Hold there

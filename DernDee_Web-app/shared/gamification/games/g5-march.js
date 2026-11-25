@@ -1,8 +1,7 @@
-import * as THREE from 'three/webgpu';
 import { C, V, group, cyl, ball, torus, Track, basic, halo, bunting, stringLights, clamp, damp, lerp, ease } from '../core/kit.js';
 import { BASE } from '../core/body.js';
 import { pc } from './common.js';
-import { pairTilt } from '../sensor/channels.js';
+import { pairTilt } from '../core/signals.js';
 
 // Hip flexors — marching in place to a slow beat. Two festival drums: lifting the left
 // knee raises the left drumstick, the right knee the right one. A white ring closes in

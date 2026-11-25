@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack Free Walk sprite strips from chroma-keyed Grok videos.
 
-Same pipeline as Trail Quest (`make_sprite_atlas.py`): pink studio video → walk frames.
+Pipeline: pink studio video → chroma key → walk frames.
 
 Looks for:
   public/images/walk/walk1.mp4  (away / up)

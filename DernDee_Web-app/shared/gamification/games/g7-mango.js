@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { C, V, group, cyl, ball, lathe, Track, mat, clamp, damp, lerp, ease, easeOutBack, rand } from '../core/kit.js';
+import { C, V, group, cyl, ball, lathe, Track, mat, clamp, damp, lerp, easeOutBack, rand } from '../core/kit.js';
 import { BASE } from '../core/body.js';
 import { oneD, band, pc, score3 } from './common.js';
-import { meanTilt } from '../sensor/channels.js';
+import { meanTilt } from '../core/signals.js';
 
 // Plantar flexors — heel raise holding a chair. Rising on the toes lifts the bamboo
 // mango picker (ไม้สอย) up to the fruit; hold in the band and the mango drops into it.

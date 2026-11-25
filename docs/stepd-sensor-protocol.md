@@ -1,7 +1,7 @@
 # StepD sensor protocol v1 (BLE)
 
 Canonical description of the link between a StepD IMU node (XIAO MG24 Sense,
-`Hardware/xiao_mg24_imu`) and the web client (`DernDee_Web-app/shared/gamification/sensor/`).
+`Hardware/xiao_mg24_imu`) and the web client (`DernDee_Web-app/shared/sensor/`).
 Both sides encode the same bytes; golden vectors are shared by
 `tests/stepd-sensor-protocol.test.mjs` and `host_tests/test_protocol.cpp`. Everything is little-endian.
 
@@ -80,7 +80,7 @@ Device:
 5. Profiles: EFFICIENT — batches of 19 samples, CI 60–90 ms, latency 2. REALTIME (games, 52 Hz) — batches
    of 2 (≈ 38 ms), CI 15–30 ms, latency 0.
 
-Client (`sensor/reassembler.js`, no timers; the host calls `tick(now)`):
+Client (`shared/sensor/reassembler.js`, no timers; the host calls `tick(now)`):
 1. Check type, length and CRC; a new epoch closes the old stream (reporting what it never got).
 2. Per sample: seq below `next` or already pending → duplicate. Newer than anything seen → `onLive`
    at once (the game). Contiguous samples from `next` → `onOrdered`, exactly once (the dataset).
@@ -90,7 +90,7 @@ Client (`sensor/reassembler.js`, no timers; the host calls `tick(now)`):
 5. ACK every second when `next` moved. After a reconnect → RESUME(next).
 
 Invariant checked by `tests/stepd-sensor-reassembler.test.mjs` against a JS port of the firmware
-(`sensor/mockDevice.js`) with random drops, duplicates, reordering and outages: within the ring's
+(`tests/support/mockDevice.mjs`) with random drops, duplicates, reordering and outages: within the ring's
 retention every sample is delivered exactly once in order; beyond it,
 `delivered + Σ gap.count = produced` and no gap sample is ever also delivered.
 

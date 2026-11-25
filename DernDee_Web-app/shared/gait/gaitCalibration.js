@@ -1,4 +1,4 @@
-import { median, rawAccelToG, rawGyroToDps } from './signalUtils.js';
+import { median } from './signalUtils.js';
 
 export const CALIBRATION_DURATION_MS = 3000;
 export const CALIBRATION_MIN_SAMPLES = 250;
@@ -19,26 +19,9 @@ function stdDev(values) {
   return Math.sqrt(variance);
 }
 
-function readRawAxes(sample) {
-  const read = (key, arrayKey, index) => {
-    if (Number.isFinite(sample[key])) {
-      return sample[key];
-    }
-    if (Array.isArray(sample[arrayKey]) && Number.isFinite(sample[arrayKey][index])) {
-      return sample[arrayKey][index];
-    }
-    return null;
-  };
-
-  return {
-    ax: read('ax', 'raw_accel', 0),
-    ay: read('ay', 'raw_accel', 1),
-    az: read('az', 'raw_accel', 2),
-    gx: read('gx', 'raw_gyro', 0),
-    gy: read('gy', 'raw_gyro', 1),
-    gz: read('gz', 'raw_gyro', 2),
-  };
-}
+// samples are in g and deg/s (see walkSample.js)
+const AXES = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
+const hasAllAxes = (sample) => AXES.every((key) => Number.isFinite(sample?.[key]));
 
 export function estimateShankLengthM({ heightCm, shankLengthCm } = {}) {
   if (Number.isFinite(shankLengthCm) && shankLengthCm > 0) {
@@ -73,19 +56,14 @@ export function computeCalibrationProfile(samples = [], options = {}) {
   const accelMagnitudesG = [];
 
   for (const sample of samples) {
-    const axes = readRawAxes(sample);
-    if ([axes.ax, axes.ay, axes.az, axes.gx, axes.gy, axes.gz].some((value) => value == null)) {
+    if (!hasAllAxes(sample)) {
       continue;
     }
 
-    gxDps.push(rawGyroToDps(axes.gx));
-    gyDps.push(rawGyroToDps(axes.gy));
-    gzDps.push(rawGyroToDps(axes.gz));
-
-    const axG = rawAccelToG(axes.ax);
-    const ayG = rawAccelToG(axes.ay);
-    const azG = rawAccelToG(axes.az);
-    accelMagnitudesG.push(Math.sqrt(axG * axG + ayG * ayG + azG * azG));
+    gxDps.push(sample.gx);
+    gyDps.push(sample.gy);
+    gzDps.push(sample.gz);
+    accelMagnitudesG.push(Math.hypot(sample.ax, sample.ay, sample.az));
   }
 
   if (gxDps.length < minSamples) {

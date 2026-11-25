@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { C, V, group, rbox, cyl, ball, lathe, Track, mat, basic, bunting, damp, clamp, easeOutBack, rad } from '../core/kit.js';
+import { C, V, group, rbox, cyl, ball, lathe, Track, mat, bunting, damp, clamp, easeOutBack, rad } from '../core/kit.js';
 import { oneD, band, sec, score3 } from './common.js';
 
 // Hip abductors — standing lateral weight shift on split force plates (mirror view: the

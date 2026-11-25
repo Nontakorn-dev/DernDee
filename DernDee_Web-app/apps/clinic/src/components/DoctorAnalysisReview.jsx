@@ -16,7 +16,6 @@ import {
     Footprints,
     TrendingUp,
     BarChart3,
-    MessageCircle,
     Save
 } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';

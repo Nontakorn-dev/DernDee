@@ -1,10 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/clinic/gait-dashboard/:path*",
-      "destination": "/index.html"
-    },
-    {
       "source": "/clinic/:path*",
       "destination": "/clinic/index.html"
     },

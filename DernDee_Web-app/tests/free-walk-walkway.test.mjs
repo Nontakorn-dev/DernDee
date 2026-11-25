@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FreeWalkWalkwayTracker, selectWalkwayAdvice } from '../shared/gait/freeWalkWalkway.js'
-import { walkwayStoneWindow } from '../shared/gait/walkwayStoneWindow.js'
 import { walkwayLapFromLegIndex, walkwayTrackPosition } from '../shared/gait/walkwayTrackPosition.js'
 import { nextWalkerFrame, queuedWalkerSteps } from '../apps/patient/src/components/walk/walkSprites.js'
 
@@ -264,20 +263,6 @@ test('yaw 180 deg near the flag completes a leg', () => {
 
   const next = walkway.ingestStep({ stepCount: 10, stepLength: 0.9 }, 5_000)
   assert.ok(Math.abs(next.progressM - (5 / 9)) < 0.001)
-})
-
-test('walkway stones keep the walker on the nearest slot and slide the path forward', () => {
-  const start = walkwayStoneWindow({ progressM: 0, lengthM: 5, slotCount: 4 })
-  assert.equal(start.current, 1)
-  assert.deepEqual(start.numbers, [1, 2, 3, 4])
-
-  const mid = walkwayStoneWindow({ progressM: 2.5, lengthM: 5, slotCount: 4 })
-  assert.equal(mid.current, 6)
-  assert.equal(mid.numbers[0], mid.current)
-
-  const end = walkwayStoneWindow({ progressM: 5, lengthM: 5, slotCount: 4 })
-  assert.equal(end.current, 10)
-  assert.ok(end.numbers.includes(10))
 })
 
 test('walkway track sprite moves up on the way out and down on the way back', () => {

@@ -1,6 +1,6 @@
 # Frontend Apps
 
-อัปเดตตามโค้ดใน repository นี้ ณ 2026-05-05
+อัปเดตตามโค้ดใน repository นี้ ณ 2026-11-25
 
 ## 1. โครงสร้าง frontend ปัจจุบัน
 
@@ -17,136 +17,61 @@ shared code อยู่ที่ `DernDee_Web-app/shared/`
 
 ไฟล์หลักคือ `DernDee_Web-app/vite.config.js`
 
-สิ่งสำคัญที่ config นี้ทำอยู่ตอนนี้
-
-- alias `@shared` ไป `shared/`
-- alias `@patient` ไป `apps/patient/src/`
-- alias `@clinic` ไป `apps/clinic/src/`
-- serve patient app ที่ `/`
-- serve clinic app ที่ `/clinic`
-- rewrite `/clinic/gait-dashboard` กลับไป patient route `/gait-dashboard` เพื่อ compatibility
+- alias `@shared` → `shared/`, `@patient` → `apps/patient/src/`, `@clinic` → `apps/clinic/src/`
+- serve patient app ที่ `/` และ clinic app ที่ `/clinic`
 - copy build output ไปที่ `dist/index.html` และ `dist/clinic/index.html`
 - register PWA ผ่าน `vite-plugin-pwa`
-- รัน local signup helper เฉพาะ loopback requests ถ้าเปิด env สำหรับ dev mode
+- dev middleware สำหรับโค้ช AI และ local signup helper (เฉพาะ loopback และเมื่อเปิด env)
 
-dev server ปัจจุบันรันที่ `http://localhost:5174`
+dev server รันที่ `http://localhost:5174`
 
-## 3. Shared layer ที่ใช้จริง
+## 3. Shared layer
 
-### 3.1 Auth และ profile
+| Folder | หน้าที่ |
+| --- | --- |
+| `shared/sensor/` | MG24 BLE stack: `bleLink.js` (GATT), `reassembler.js` (รับข้อมูลไม่หาย), `sensorHub.js` (เซนเซอร์ทั้งหมด), `sensorService.js` (hub ตัวเดียวของแอป), `roles.js` (ตำแหน่งที่ติด) — ดู `sensor-ble.md` |
+| `shared/lib/scope.js` | lifecycle scope: ทุก timer/listener เป็นของ scope และถูกยกเลิกพร้อมกันเมื่อ dispose |
+| `shared/gamification/` | StepD Muscle Games — ดู `gamification.md` |
+| `shared/gait/` | gait pipeline ของ Free Walk (calibration, event detection, worker processor, walkway) |
+| `shared/coach/` | โค้ช AI ของ Free Walk (Gemini Live, phrases, orchestrator) |
+| `shared/services/` | Supabase: `sessionService.js`, `sessionOutbox.js` (IndexedDB), `profileService.js`, `chatService.js` |
+| `shared/hooks/` | `useSensorSummary` (สถานะเซนเซอร์สำหรับ React), `useOfflineSessionSync` |
+| `shared/context/`, `shared/auth/`, `shared/supabase/` | auth session, `user`/`profile`, route guard |
 
-ไฟล์สำคัญ
-
-- `shared/supabase/client.js`
-- `shared/context/UserAuthContext.jsx`
-- `shared/services/profileService.js`
-- `shared/auth/ProtectedRoute.jsx`
-
-หน้าที่หลัก
-
-- bootstrap Supabase Auth session
-- ถือ `user` และ `profile` กลางทั้ง app
-- sync profile row และ profile image bucket
-- update `patient_presence` เมื่อ patient online
-
-### 3.2 Realtime transport และ session persistence
-
-ไฟล์สำคัญ
-
-- `shared/gateway/realtimeTransport.js`
-- `shared/hooks/usePersistedGatewaySession.js`
-- `shared/services/sessionService.js`
-- `shared/services/sessionOutbox.js`
-- `shared/hooks/useOfflineSessionSync.js`
-
-หน้าที่หลัก
-
-- pair sensors ผ่าน Browser BLE
-- decode Packet V1 ใน browser
-- broadcast `DATA` และ control messages ให้ route ต่าง ๆ
-- queue completed sessions ลง IndexedDB
-- flush pending sessions ไป Supabase ตอน online
-
-### 3.3 Shared gait runtime และ dashboards
-
-ไฟล์สำคัญ
-
-- `shared/gait/`
-- `shared/gait/gaitProcessorClient.js`
-- `shared/gait-dashboard/app.js`
-- `shared/gait-dashboard/ui/charts.js`
-- `shared/gait-dashboard/styles/main.css`
-
-หน้าที่หลัก
-
-- analyze gait metrics จาก raw sensor stream
-- รัน worker-backed processing เพื่อลด UI jank
-- ใช้ runtime ชุดเดียวกันทั้ง patient local dashboard และ doctor remote live dashboard
-
-### 3.4 Live mirror ระหว่าง patient กับ doctor
-
-ไฟล์สำคัญ
-
-- `apps/patient/src/components/PatientLiveGaitMirror.jsx`
-- `apps/clinic/src/components/DoctorLiveGaitDashboard.jsx`
-- `shared/services/liveGaitBroadcast.js`
-
-หน้าที่หลัก
-
-- patient app mount mirror แบบ global ภายใน auth context
-- mirror เลือก stream หลักโดย prefer sensor ที่ `sensor_mount === 'shank'`
-- publish sample batches ไปยัง Supabase Realtime Broadcast เมื่อมี viewer ฝั่ง doctor
-- doctor live dashboard subscribe stream ผ่าน route `/clinic/live-gait/:patientId`
+ขอบเขตการ import ของ `shared/lib`, `shared/sensor`, `shared/gamification` ถูกตรวจโดย `tests/gamification-isolation.test.mjs`
 
 ## 4. Patient app
 
 entry file คือ `apps/patient/src/main.jsx`
 
-### Route map ปัจจุบัน
-
 | Route | Screen | Purpose |
 | --- | --- | --- |
-| `/` | `Login.jsx` | auth entry หลัก |
-| `/login` | `Login.jsx` | email and password login |
+| `/`, `/login` | `Login.jsx` | login |
 | `/register` | `Register.jsx` | patient sign up |
+| `/reset-password` | `ResetPassword.jsx` | ตั้งรหัสผ่านใหม่ |
 | `/home` | `Home.jsx` | patient dashboard |
-| `/profile` | `Profile.jsx` | profile editing และ patient ID |
-| `/settings` | `Settings.jsx` | profile-backed theme, language, step goal, privacy, export, and account deletion |
-| `/therapy` | `TherapySelect.jsx` | เลือก therapy mode |
-| `/device-connection` | `DeviceConnection.jsx` | pair sensors ผ่าน Browser BLE |
-| `/calibration` | `Calibration.jsx` | calibration flow |
-| `/walk-session` | `FreeWalkSession.jsx` | free walk session |
-| `/walk-summary` | `WalkSummary.jsx` | session summary after a walk or from history |
-| `/analysis-result` | redirect | compatibility redirect ไป `/walk-summary` |
-| `/history` | `History.jsx` | history ของ patient |
-| `/telemedicine` | `Telemedicine.jsx` | chat กับหมอที่ลิงก์ผ่าน Patient ID |
-| `/gait-dashboard` | `GaitDashboard.jsx` | local gait dashboard |
-| `/clinic/gait-dashboard` | redirect | compatibility redirect ไป `/gait-dashboard` |
-| `/game/clearance` | `GameClearance.jsx` | High Stepper |
-| `/game/balance` | `GameBalance.jsx` | Magic Plate |
-| `/game/rhythm` | `GameRhythm.jsx` | Rhythm Drummer |
-| `/game/stepping-stones` | `GameSteppingStones.jsx` | Stepping Stones |
+| `/profile` | `Profile.jsx` | profile และ patient ID (ส่วนสูงใช้ประมาณความยาวหน้าแข้งใน Free Walk) |
+| `/settings` | `Settings.jsx` | theme, language, step goal, privacy, export, ลบบัญชี |
+| `/therapy` | `TherapySelect.jsx` | เลือก StepD Muscle Games หรือ Free Walk |
+| `/device-connection` | `DeviceConnection.jsx` | pair เซนเซอร์ MG24 และเลือกตำแหน่งที่ติด |
+| `/exercise` | `gamification/GamificationPage.jsx` | StepD Muscle Games |
+| `/walk-session` | `walk/FreeWalkSession.jsx` | Free Walk |
+| `/walk-summary` | `WalkSummary.jsx` | สรุปผลหลังเดิน หรือจากประวัติ |
+| `/history` | `History.jsx` | ประวัติ sessions |
+| `/telemedicine` | `Telemedicine.jsx` | แชทกับแพทย์ |
 
-หมายเหตุ
-
-- route ส่วนใหญ่ถูกห่อด้วย `ProtectedRoute`
-- `PatientLiveGaitMirror` ถูก mount ระดับบนสุดของ patient app ทุกครั้งที่ user เป็น patient
+route ที่ไม่รู้จักจะ redirect ไป `/home`; `/free-walk` redirect ไป `/walk-session`
 
 ## 5. Clinic app
 
-entry file คือ `apps/clinic/src/main.jsx`
-
-clinic app ใช้ `basename = '/clinic'` และมี role guard ที่ยอมเฉพาะ user ที่เป็น doctor
-
-### Route map ปัจจุบัน
+entry file คือ `apps/clinic/src/main.jsx` ใช้ `basename = '/clinic'` และยอมเฉพาะ user ที่เป็น doctor
 
 | Route | Screen | Purpose |
 | --- | --- | --- |
 | `/clinic` | `DoctorDashboard.jsx` | dashboard หลักของ doctor |
-| `/clinic/chat` | `DoctorChat.jsx` | chat กับผู้ป่วยที่ลิงก์ผ่าน Patient ID |
+| `/clinic/chat` | `DoctorChat.jsx` | แชทกับผู้ป่วย |
 | `/clinic/patients/:patientId` | `DoctorPatientDetail.jsx` | patient detail และรายการ sessions |
 | `/clinic/patients/:patientId/analysis/:sessionId` | `DoctorAnalysisReview.jsx` | review ราย session |
-| `/clinic/live-gait/:patientId` | `DoctorLiveGaitDashboard.jsx` | live dashboard ผ่าน Supabase Realtime |
 
 ## 6. Frontend data model ที่ผู้ใช้เห็น
 
@@ -155,7 +80,8 @@ clinic app ใช้ `basename = '/clinic'` และมี role guard ที่
 สิ่งที่ service นี้ทำ
 
 - map `session_type` ไปเป็น label และ tone ที่อ่านง่าย
-- map `sessions.details` ไปเป็น card metrics ของ High Stepper, Magic Plate, และ Rhythm Drummer
+- map `sessions.details` ของ `muscle_game` ไปเป็น card metrics (ท่า, reps, ดาว, เวลา)
+- session ของเกมที่ถอดออกแล้วยังแสดงชื่อเดิมด้วย card แบบทั่วไป
 - query doctor dashboard, patient detail, analysis review, และ history จาก schema เดียวกัน
 - fallback ถ้าบาง environment ยังไม่มี `sessions.details`
 
@@ -175,7 +101,5 @@ clinic app ใช้ `basename = '/clinic'` และมี role guard ที่
 
 ## 8. Known caveats ฝั่ง frontend
 
-- live sensor mode ต้องใช้ browser ที่รองรับ Web Bluetooth จริง
-- doctor live dashboard ใช้ Supabase Realtime Broadcast ดังนั้น smoothness และ quota ขึ้นกับ batch settings และจำนวน viewers
-- package name ใน `package.json` ยังเป็น `react-firebase-auth` แต่ไม่สะท้อน architecture ปัจจุบันแล้ว
+- sensor ต้องใช้ browser ที่รองรับ Web Bluetooth จริง (Chrome/Edge บน Android หรือ desktop)
 - PWA cache อาจทำให้เห็น build เก่าหลัง deploy จนกว่าจะ refresh service worker

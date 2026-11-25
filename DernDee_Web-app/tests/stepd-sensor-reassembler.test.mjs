@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Reassembler } from '../shared/gamification/sensor/reassembler.js'
-import { MockDevice, SampleRing, TxScheduler } from '../shared/gamification/sensor/mockDevice.js'
-import { encodeStart, encodeStop, encodeGetStatus, PROFILE } from '../shared/gamification/sensor/protocol.js'
+import { Reassembler } from '../shared/sensor/reassembler.js'
+import { MockDevice, SampleRing, TxScheduler } from './support/mockDevice.mjs'
+import { encodeStart, encodeStop, encodeGetStatus, PROFILE } from '../shared/sensor/protocol.js'
 
 // deterministic PRNG so failures reproduce
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TiltTracker } from '../shared/gamification/sensor/orientation.js'
+import { TiltTracker } from '../shared/sensor/orientation.js'
 
 const D = Math.PI / 180
 // sensor rotated by angle θ about its X axis: gravity ("up" reaction) seen in the sensor frame

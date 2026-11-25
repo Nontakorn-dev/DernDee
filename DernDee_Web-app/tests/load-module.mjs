@@ -11,7 +11,7 @@ export async function loadTestModule(entry, mocks = {}) {
     envFile: false,
     root,
     logLevel: 'silent',
-    resolve: { alias: { '@trail': `${root}apps/patient/src/trail-quest`, '@shared': `${root}shared` } },
+    resolve: { alias: { '@shared': `${root}shared` } },
     plugins: [{
       name: 'regression-test-boundaries',
       enforce: 'pre',

@@ -380,8 +380,6 @@ function appRouteAliases() {
 
         if (pathname === '/clinic' || pathname === '/clinic/') {
           rewrite(req, '/apps/clinic/index.html')
-        } else if (pathname === '/clinic/gait-dashboard' || pathname === '/clinic/gait-dashboard/') {
-          rewrite(req, '/apps/patient/index.html')
         } else if (pathname.startsWith('/clinic/')) {
           rewrite(req, '/apps/clinic/index.html')
         } else if (
@@ -427,7 +425,7 @@ export default defineConfig(({ mode }) => {
         ],
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,webmanifest}'],
-          globIgnores: ['**/node_modules/**', '**/game/**', '**/Avatar/**', '**/gamification/**'],
+          globIgnores: ['**/node_modules/**', '**/Avatar/**', '**/gamification/**'],
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         },
         manifest: {
@@ -460,7 +458,6 @@ export default defineConfig(({ mode }) => {
         { find: '@shared', replacement: path.resolve(__dirname, 'shared') },
         { find: '@patient', replacement: path.resolve(__dirname, 'apps/patient/src') },
         { find: '@clinic', replacement: path.resolve(__dirname, 'apps/clinic/src') },
-        { find: '@trail', replacement: path.resolve(__dirname, 'apps/patient/src/trail-quest') },
         // the exercise games (shared/gamification) use the WebGPU build of three.js; addons that
         // import plain 'three' must get the same build (standalone demo does this with an importmap)
         { find: /^three$/, replacement: 'three/webgpu' },

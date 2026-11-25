@@ -1,39 +1,9 @@
 export const SENSOR_PLACEMENT_GUIDES = {
   freeWalk: {
     title: 'ติดเซนเซอร์หน้าแข้ง',
+    note: 'เลือกตำแหน่ง “หน้าแข้งซ้าย” หรือ “หน้าแข้งขวา” ให้เซนเซอร์ในหน้าเชื่อมต่ออุปกรณ์',
     images: [
       { src: '/Position_Sensor/Free_Walk.png' },
     ],
   },
-  trailAnkle: {
-    title: 'หน้าแข้ง + หลังเท้า',
-    body: 'เกมกระดกข้อเท้าและกดปลายเท้าใช้คู่เดียวกันข้างใดข้างหนึ่ง',
-    images: [
-      { src: '/Position_Sensor/Trail_Quest1.png' },
-    ],
-  },
-  trailKnee: {
-    title: 'ต้นขา + หน้าแข้ง',
-    body: 'เกมกระโดดใช้คู่ต้นขากับหน้าแข้งข้างเดียวกัน',
-    images: [
-      { src: '/Position_Sensor/Trail_Quest2.png' },
-    ],
-  },
-  trail: {
-    title: 'ป่าจังหวะ',
-    note: 'สามารถติดอุปกรณ์เพิ่มเติมบริเวณต้นขา',
-    images: [
-      { src: '/Position_Sensor/Trail_Quest1.png' },
-    ],
-  },
 };
-
-export function trailGuidesForChapter(chapterId) {
-  if (chapterId === 'hip-flexor') {
-    return SENSOR_PLACEMENT_GUIDES.trailKnee;
-  }
-  if (chapterId === 'combined') {
-    return SENSOR_PLACEMENT_GUIDES.trail;
-  }
-  return SENSOR_PLACEMENT_GUIDES.trailAnkle;
-}

@@ -1,11 +1,3 @@
-export function rawAccelToG(raw) {
-  return raw / 4096.0;
-}
-
-export function rawGyroToDps(raw) {
-  return raw / 16.4;
-}
-
 export function deg2rad(deg) {
   return deg * Math.PI / 180.0;
 }

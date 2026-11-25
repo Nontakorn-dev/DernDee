@@ -1,6 +1,6 @@
 import { audioContext } from './sfx.js';
 import { store } from '../core/store.js';
-import { createScope } from '../core/scope.js';
+import { createScope } from '../../lib/scope.js';
 
 // Spoken Thai guidance. Prefers recorded clips (assets/voice, generated with ElevenLabs by
 // tools/elevenlabs-voice.mjs from a cloned voice); a line without a clip falls back to the

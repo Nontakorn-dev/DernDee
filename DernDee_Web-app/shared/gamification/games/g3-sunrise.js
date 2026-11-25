@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { V, group, Track, basic, halo, clamp, damp, lerp, ease, rad, rand } from '../core/kit.js';
 import { BASE } from '../core/body.js';
 import { oneD, band, pc, sec, score3 } from './common.js';
-import { tilt } from '../sensor/channels.js';
+import { tilt } from '../core/signals.js';
 
 // Hip extensors — sit-to-stand. Standing up lifts the sun along its arc over a Thai
 // countryside at dawn; the whole landscape warms into day. Sitting down slowly lets it set.

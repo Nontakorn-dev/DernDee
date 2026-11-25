@@ -13,21 +13,17 @@ import {
 } from '@shared/gait/gaitRuntimeConfig.js';
 import { estimateShankLengthM } from '@shared/gait/gaitCalibration.js';
 import { createGaitCalibrationCaptureSession } from '@shared/gait/gaitCalibrationCapture.js';
-import { readGaitCalibrationPrefs } from '@shared/gait/gaitCalibrationStore.js';
 import {
   resolveVisibleShankSensorKeys,
-  hasStreamingShankBleDevices,
-  hasConnectedShankBleDevices,
+  hasLiveShankSensor,
+  hasConnectedShankSensor,
 } from '@shared/gait/gaitSensorSelection.js';
+import { toWalkSample } from '@shared/gait/walkSample.js';
+import { OrientationTracker } from '@shared/gait/orientationTracker.js';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
-import {
-  TRANSPORT_MODE_WEB_BLUETOOTH,
-  createRealtimeConnection,
-  getBrowserBleDevicesSnapshot,
-  getRealtimeTransportMode,
-  subscribeToBrowserBleDevices,
-} from '@shared/gateway/realtimeTransport.js';
-import { normalizeRealtimeSensorSample } from '@shared/gateway/realtimeSensorUtils.js';
+import { getSensorHub } from '@shared/sensor/sensorService.js';
+import { ODR_CODE } from '@shared/sensor/sensorHub.js';
+import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
 import { persistSessionFromFrontend } from '@shared/services/sessionService.js';
 import { COACH_MODES, FREE_WALK_COACH_MODE, getFreeWalkCoachMode, shouldUseBrowserSpeechRecognition } from '@shared/coach/coachConfig.js';
 import { describeCoachConnectError, fetchCoachSessionRecap } from '@shared/coach/geminiCoachApi.js';
@@ -35,7 +31,6 @@ import { GeminiLiveClient, COACH_CONNECTION_STATES } from '@shared/coach/geminiL
 import { GaitCoachOrchestrator } from '@shared/coach/gaitCoachOrchestrator.js';
 import { LegacyWalkCoach } from '@shared/coach/legacyCoach.js';
 import { FreeWalkWalkwayTracker } from '@shared/gait/freeWalkWalkway.js';
-import { OrientationTracker } from '@shared/sensor/orientationTracker.js';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import WalkConnectionPills from './WalkConnectionPills.jsx';
 import { WalkSessionClock, WalkStepCount } from './WalkSessionHud.jsx';
@@ -49,7 +44,6 @@ import SensorPlacementSheet from '../SensorPlacementSheet.jsx';
 import StandStillCalibrateSheet from '../StandStillCalibrateSheet.jsx';
 import { SENSOR_PLACEMENT_GUIDES } from '@shared/sensors/sensorPlacementGuides.js';
 
-const TARGET_TIME_SECONDS = 300;
 const COACH_CONSENT_KEY = 'derndee_free_walk_ai_consent_v1';
 const ASK_HANGOVER_MS = 280;
 
@@ -61,7 +55,9 @@ function formatTime(seconds) {
 
 const FreeWalkSession = () => {
   const navigate = useNavigate();
-  const { user } = useUserAuth();
+  const { user, profile } = useUserAuth();
+  const sensorStreaming = useSensorSummary(hasLiveShankSensor);
+  const shankConnected = useSensorSummary(hasConnectedShankSensor);
 
   const [timeElapsed, setTimeElapsed] = useState(0);
   const [isActive, setIsActive] = useState(false);
@@ -69,13 +65,8 @@ const FreeWalkSession = () => {
   const [standStillRunning, setStandStillRunning] = useState(false);
   const [standStillSeconds, setStandStillSeconds] = useState(3);
   const [standStillError, setStandStillError] = useState('');
-  const [showPlacement, setShowPlacement] = useState(() => (
-    !hasConnectedShankBleDevices(getBrowserBleDevicesSnapshot())
-  ));
-  const [isConnected, setIsConnected] = useState(false);
-  const [sensorStreaming, setSensorStreaming] = useState(false);
+  const [showPlacement, setShowPlacement] = useState(() => !hasConnectedShankSensor(getSensorHub().summary()));
   const [sessionMetrics, setSessionMetrics] = useState({});
-  const [liveMetrics, setLiveMetrics] = useState({ stepCm: null, cadenceSpm: null, speedMps: null });
   const [coachSubtitle, setCoachSubtitle] = useState('');
   const [coachState, setCoachState] = useState(COACH_CONNECTION_STATES.IDLE);
   const [coachMode, setCoachMode] = useState(getFreeWalkCoachMode());
@@ -100,11 +91,9 @@ const FreeWalkSession = () => {
     return window.localStorage.getItem(COACH_CONSENT_KEY) === 'true';
   });
 
-  const wsRef = useRef(null);
   const analysisTimerRef = useRef(null);
   const sessionStartedRef = useRef(false);
   const sessionStartedAtRef = useRef(null);
-  const manualDisconnectRef = useRef(false);
   const sensorRuntimesRef = useRef(new Map());
   const activeSensorKeysRef = useRef([]);
   const latestParamsRef = useRef(null);
@@ -117,7 +106,7 @@ const FreeWalkSession = () => {
   const sessionElapsedRef = useRef(0);
   const coachModeRef = useRef(coachMode);
   const isActiveRef = useRef(isActive);
-  const handleMessageRef = useRef(null);
+  const handleSampleRef = useRef(null);
   const greetingPlayedRef = useRef(false);
   const greetingInFlightRef = useRef(false);
   const audioUnlockedRef = useRef(false);
@@ -215,7 +204,6 @@ const FreeWalkSession = () => {
     orchestratorRef.current?.reset();
     legacyCoachRef.current?.reset();
     setSessionMetrics({});
-    setLiveMetrics({ stepCm: null, cadenceSpm: null, speedMps: null });
     latestParamsRef.current = null;
     setWalkwayView({
       direction: 'out',
@@ -560,11 +548,6 @@ const FreeWalkSession = () => {
 
     const nextSessionMetrics = buildLiveSessionMetricsFromParams(overlaid);
     setSessionMetrics(nextSessionMetrics);
-    setLiveMetrics({
-      stepCm: Number.isFinite(overlaid.stepLength) ? overlaid.stepLength * 100 : null,
-      cadenceSpm: Number.isFinite(overlaid.cadence) ? overlaid.cadence : null,
-      speedMps: Number.isFinite(overlaid.walkingSpeed) ? overlaid.walkingSpeed : null,
-    });
 
     const events = walkwayResult?.events || [];
     for (const event of events) {
@@ -694,18 +677,13 @@ const FreeWalkSession = () => {
     return sensorState;
   }, [applyAggregatedLiveParams, getAggregatedLiveParams]);
 
-  const handleMessage = useCallback((msg) => {
-    if (msg.type !== 'DATA') {
-      return;
+  // one shank sample (toWalkSample) from the sensor hub, in order and exactly once
+  const handleSample = useCallback((sample) => {
+    // backlog replayed after a reconnect is old movement: gait analysis keeps it (lossless), but it
+    // must not be taken as the stand-still pose or as a live turn on the walkway
+    if (!sample.backlog) {
+      calibrationCaptureRef.current?.ingestSample(sample);
     }
-
-    const sample = normalizeRealtimeSensorSample(msg.payload || {});
-    if (!sample) {
-      return;
-    }
-
-    calibrationCaptureRef.current?.ingestSample(sample);
-    setSensorStreaming(true);
 
     let sensorState = sensorRuntimesRef.current.get(sample.sensorKey);
     if (!sensorState) {
@@ -728,9 +706,9 @@ const FreeWalkSession = () => {
       gx: sample.gx,
       gy: sample.gy,
       gz: sample.gz,
-      timestampMs: sample.timestampMs ?? sample.timestamp_ms,
+      timestampMs: sample.timestampMs,
       side: sample.side,
-      sensorName: sample.name,
+      sensorName: sample.sensorKey,
       sensorMount: sensorState.sensorMount,
     };
 
@@ -748,7 +726,7 @@ const FreeWalkSession = () => {
 
     const orientation = tracker.update(sensorSample);
     const primaryKey = activeSensorKeysRef.current[0];
-    if (primaryKey !== sample.sensorKey || !Number.isFinite(orientation?.yawDeg)) {
+    if (sample.backlog || primaryKey !== sample.sensorKey || !Number.isFinite(orientation?.yawDeg)) {
       return;
     }
 
@@ -775,14 +753,7 @@ const FreeWalkSession = () => {
     enqueueWalkwayCue({ type: 'turn_rest', overlaid, advice: turnEvent.advice });
   }, [createSensorRuntime, enqueueWalkwayCue, syncVisibleSensorViews]);
 
-  handleMessageRef.current = handleMessage;
-
-  const sendControlMessage = (type, payload = {}) => {
-    if (wsRef.current?.readyState !== WebSocket.OPEN) {
-      return;
-    }
-    wsRef.current.send(JSON.stringify({ type, payload }));
-  };
+  handleSampleRef.current = handleSample;
 
   useEffect(() => {
     void initializeCoach();
@@ -807,36 +778,17 @@ const FreeWalkSession = () => {
     };
   }, [initializeCoach]);
 
+  // stream the shank sensors at ~100 Hz (the gait processor's rate) while Free Walk is open
   useEffect(() => {
-    manualDisconnectRef.current = false;
-
-    const connectWebSocket = () => {
-      const ws = createRealtimeConnection();
-      wsRef.current = ws;
-
-      ws.onopen = () => setIsConnected(true);
-      ws.onclose = () => {
-        setIsConnected(false);
-        setSensorStreaming(false);
-        if (!manualDisconnectRef.current) {
-          setTimeout(connectWebSocket, 2000);
-        }
-      };
-      ws.onerror = (error) => console.error('WebSocket Error:', error);
-      ws.onmessage = (event) => {
-        try {
-          handleMessageRef.current?.(JSON.parse(event.data));
-        } catch (error) {
-          console.error('Parse Error:', error);
-        }
-      };
-    };
-
-    connectWebSocket();
-
+    const hub = getSensorHub();
+    const release = hub.stream({ odr: ODR_CODE.HZ_104 });
+    const off = hub.onSamples((hubSample) => {
+      const sample = toWalkSample(hubSample);
+      if (sample) handleSampleRef.current?.(sample);
+    });
     return () => {
-      manualDisconnectRef.current = true;
-      wsRef.current?.close();
+      off();
+      release();
       resetDerivedAnalysis();
     };
   }, [resetDerivedAnalysis]);
@@ -856,35 +808,22 @@ const FreeWalkSession = () => {
   }, []);
 
   useEffect(() => {
-    if (!isActive || !isConnected || !user?.uid || sessionStartedRef.current) {
+    if (!isActive || sessionStartedRef.current) {
       return;
     }
-
-    sendControlMessage('START_SESSION', {
-      patient_id: user.uid,
-      session_type: 'free_walk',
-    });
     sessionStartedRef.current = true;
     sessionStartedAtRef.current = new Date().toISOString();
-  }, [isActive, isConnected, user?.uid]);
+  }, [isActive]);
 
   useEffect(() => {
     coachModeRef.current = coachMode;
   }, [coachMode]);
 
   useEffect(() => {
-    const unsubscribe = subscribeToBrowserBleDevices((nextDevices) => {
-      const connected = hasConnectedShankBleDevices(nextDevices);
-      setSensorStreaming(hasStreamingShankBleDevices(nextDevices));
-      if (!isCalibratedRef.current) {
-        setShowPlacement(!connected);
-      }
-    });
-    const snapshot = getBrowserBleDevicesSnapshot();
-    setSensorStreaming(hasStreamingShankBleDevices(snapshot));
-    setShowPlacement(!hasConnectedShankBleDevices(snapshot));
-    return unsubscribe;
-  }, []);
+    if (!isCalibratedRef.current) {
+      setShowPlacement(!shankConnected);
+    }
+  }, [shankConnected]);
 
   useEffect(() => {
     calibrationCaptureRef.current = createGaitCalibrationCaptureSession({
@@ -924,19 +863,14 @@ const FreeWalkSession = () => {
       return;
     }
 
-    const prefs = readGaitCalibrationPrefs();
-    const parsedHeightCm = Number.parseFloat(prefs.heightCm);
-    const parsedShankLengthCm = Number.parseFloat(prefs.shankLengthCm);
+    const heightCm = Number.parseFloat(profile?.height_cm);
     setStandStillError('');
     setStandStillRunning(true);
     setStandStillSeconds(3);
     calibrationCaptureRef.current?.start({
-      shankLengthM: estimateShankLengthM({
-        heightCm: Number.isFinite(parsedHeightCm) ? parsedHeightCm : null,
-        shankLengthCm: Number.isFinite(parsedShankLengthCm) ? parsedShankLengthCm : null,
-      }),
+      shankLengthM: estimateShankLengthM({ heightCm: Number.isFinite(heightCm) ? heightCm : null }),
     });
-  }, []);
+  }, [profile?.height_cm]);
 
   useEffect(() => {
     if (showConsent || showStartTap || showPlacement || isCalibrated || standStillRunning || standStillError) {
@@ -1267,9 +1201,7 @@ const FreeWalkSession = () => {
     sessionPayload.details.coach_summary_text = coachRecapText;
     coachRecapRef.current = coachRecapText;
 
-    sendControlMessage('END_SESSION', sessionPayload);
-
-    if (getRealtimeTransportMode() === TRANSPORT_MODE_WEB_BLUETOOTH && user?.uid) {
+    if (user?.uid) {
       void persistSessionFromFrontend({
         patientId: user.uid,
         sessionType: 'free_walk',
@@ -1285,8 +1217,6 @@ const FreeWalkSession = () => {
     }
 
     coachClientRef.current?.disconnect();
-    manualDisconnectRef.current = true;
-    wsRef.current?.close();
 
     navigate('/walk-summary', {
       state: {
@@ -1323,7 +1253,7 @@ const FreeWalkSession = () => {
           </button>
           <img src={stepdeeLogo} alt="StepDee" className="h-10 object-contain sm:h-12" />
         </div>
-        <WalkConnectionPills connected={isConnected || sensorStreaming} />
+        <WalkConnectionPills connected={sensorStreaming} />
       </header>
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col">

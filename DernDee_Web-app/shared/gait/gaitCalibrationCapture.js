@@ -2,8 +2,6 @@ import {
   CALIBRATION_DURATION_MS,
   computeCalibrationProfile,
 } from './gaitCalibration.js';
-import { isRealtimeShankSample } from '../gateway/realtimeSensorUtils.js';
-import { saveGaitCalibrationCaptureResults } from './gaitCalibrationStore.js';
 
 export const GAIT_CALIBRATION_WARMSTART_SAMPLES = 120;
 
@@ -13,12 +11,7 @@ export function resolveGaitCalibrationSensorKeys(buckets) {
     .map(([sensorKey]) => sensorKey);
 }
 
-export function finishGaitCalibrationCapture(buckets, options = {}) {
-  const {
-    shankLengthM,
-    persist = true,
-  } = options;
-
+export function finishGaitCalibrationCapture(buckets, { shankLengthM } = {}) {
   const sensorKeys = resolveGaitCalibrationSensorKeys(buckets);
   if (!sensorKeys.length) {
     return {
@@ -35,10 +28,6 @@ export function finishGaitCalibrationCapture(buckets, options = {}) {
     const profile = computeCalibrationProfile(samples, { shankLengthM });
     return { sensorKey, samples, profile };
   });
-
-  if (persist) {
-    saveGaitCalibrationCaptureResults(results);
-  }
 
   const successes = results.filter((item) => item.profile.ok);
   const failureReasons = results
@@ -110,10 +99,7 @@ export function createGaitCalibrationCaptureSession(callbacks = {}) {
       clearTimers();
       active = false;
 
-      const outcome = finishGaitCalibrationCapture(buckets, {
-        shankLengthM,
-        persist: options.persist !== false,
-      });
+      const outcome = finishGaitCalibrationCapture(buckets, { shankLengthM });
 
       callbacks.onComplete?.(outcome);
       buckets = new Map();
@@ -121,11 +107,7 @@ export function createGaitCalibrationCaptureSession(callbacks = {}) {
   };
 
   const ingestSample = (sample) => {
-    if (!active || !sample?.sensorKey) {
-      return;
-    }
-
-    if (!isRealtimeShankSample(sample)) {
+    if (!active || !sample?.sensorKey || sample.sensorMount !== 'shank') {
       return;
     }
 

@@ -1,5 +1,5 @@
 import { I } from './icons.js';
-import { ROLE_LABEL_TH } from '../sensor/channels.js';
+import { ROLE_LABEL_TH } from '../../sensor/roles.js';
 import { SENSOR_NOTE } from './hud.js';
 
 // Sensor sheet: pair StepD sensors, say where each one is worn, see battery and link health.

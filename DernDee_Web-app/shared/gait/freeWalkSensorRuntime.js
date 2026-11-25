@@ -1,9 +1,9 @@
-import { createCalibratedGaitProcessorClient } from './gaitProcessorClient.js'
+import { createGaitProcessorClient } from './gaitProcessorClient.js'
 import { GAIT_MIN_ANALYSIS_SAMPLES } from './gaitRuntimeConfig.js'
 import { GaitSessionAnalyzer } from './sessionAnalyzer.js'
 
 export class FreeWalkSensorRuntime {
-  constructor(sample, { onParams, createProcessor = createCalibratedGaitProcessorClient } = {}) {
+  constructor(sample, { onParams, createProcessor = () => createGaitProcessorClient() } = {}) {
     this.sensorKey = sample.sensorKey
     this.side = sample.side || null
     this.sensorMount = sample.sensorMount || 'unknown'

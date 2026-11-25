@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, screenUV, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { createScope } from './scope.js';
+import { createScope } from '../../lib/scope.js';
 
 // One WebGPU renderer for the whole app. Games hand it a scene; the engine owns the loop,
 // soft bloom + vignette post-processing, framing on resize, and screen projection for the HUD.

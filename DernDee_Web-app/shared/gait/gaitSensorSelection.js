@@ -1,144 +1,32 @@
-import { getRealtimeSensorSideOrder } from '../gateway/realtimeSensorUtils.js';
+// Free Walk analyses the shank sensors: one leg or both.
 import {
   GAIT_MAX_VISIBLE_SHANK_SENSORS,
   GAIT_SENSOR_STALE_AFTER_MS,
 } from './gaitRuntimeConfig.js';
 
-export const SHANK_BODY_POSITION_IDS = new Set(['LEFT_SHANK', 'RIGHT_SHANK']);
-export const FOOT_BODY_POSITION_IDS = new Set(['LEFT_FOOT', 'RIGHT_FOOT']);
+export const WALK_ROLES = ['shankL', 'shankR'];
 
-export function isShankBodyPositionId(positionId) {
-  return SHANK_BODY_POSITION_IDS.has(positionId);
+const SIDE_ORDER = { L: 0, R: 1 };
+const isWalkSensor = (node) => WALK_ROLES.includes(node.role);
+
+// hub summary → is a shank sensor connected / streaming right now?
+export const hasConnectedShankSensor = (summary) => summary.nodes.some((node) => isWalkSensor(node) && node.state === 'connected');
+export const hasLiveShankSensor = (summary) => summary.nodes.some((node) => isWalkSensor(node) && node.live);
+
+function sortSensorStates(left, right) {
+  const sideDelta = (SIDE_ORDER[left?.side] ?? 2) - (SIDE_ORDER[right?.side] ?? 2);
+  return sideDelta || (right?.lastSeenAt || 0) - (left?.lastSeenAt || 0);
 }
 
-export function sortGaitSensorStates(left, right) {
-  const sideDelta = getRealtimeSensorSideOrder(left?.side) - getRealtimeSensorSideOrder(right?.side);
-  if (sideDelta !== 0) {
-    return sideDelta;
-  }
-
-  return (right?.lastSeenAt || 0) - (left?.lastSeenAt || 0);
-}
-
-export function filterActiveShankSensorStates(sensorStates = [], options = {}) {
-  const { staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS } = options;
+// the shank sensors heard from recently, left first, at most `maxVisibleSensors`
+export function resolveVisibleShankSensorKeys(sensorStates = [], {
+  staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS,
+  maxVisibleSensors = GAIT_MAX_VISIBLE_SHANK_SENSORS,
+} = {}) {
   const now = Date.now();
-
   return sensorStates
-    .filter((sensorState) => now - (sensorState.lastSeenAt || 0) <= staleAfterMs)
-    .filter((sensorState) => sensorState.sensorMount === 'shank')
-    .sort(sortGaitSensorStates);
-}
-
-export function hasActiveShankSensorStates(sensorStates = [], options = {}) {
-  return filterActiveShankSensorStates(sensorStates, options).length > 0;
-}
-
-export function hasConnectedShankBleDevices(devices = []) {
-  return devices.some((device) => (
-    isShankBodyPositionId(device.positionId)
-    && device.status === 'connected'
-  ));
-}
-
-export function hasStreamingShankBleDevices(devices = []) {
-  return devices.some((device) => (
-    isShankBodyPositionId(device.positionId)
-    && device.status === 'connected'
-    && device.packetCount > 0
-  ));
-}
-
-export function resolveVisibleShankSensorKeys(sensorStates = [], options = {}) {
-  const {
-    staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS,
-    maxVisibleSensors = GAIT_MAX_VISIBLE_SHANK_SENSORS,
-  } = options;
-
-  return filterActiveShankSensorStates(sensorStates, { staleAfterMs })
+    .filter((state) => now - (state.lastSeenAt || 0) <= staleAfterMs && state.sensorMount === 'shank')
+    .sort(sortSensorStates)
     .slice(0, maxVisibleSensors)
-    .map((sensorState) => sensorState.sensorKey);
-}
-
-export function filterActiveFootSensorStates(sensorStates = [], options = {}) {
-  const { staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS } = options;
-  const now = Date.now();
-
-  return sensorStates
-    .filter((sensorState) => now - (sensorState.lastSeenAt || 0) <= staleAfterMs)
-    .filter((sensorState) => sensorState.sensorMount === 'foot')
-    .sort(sortGaitSensorStates);
-}
-
-export function filterActiveThighSensorStates(sensorStates = [], options = {}) {
-  const { staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS } = options;
-  const now = Date.now();
-
-  return sensorStates
-    .filter((sensorState) => now - (sensorState.lastSeenAt || 0) <= staleAfterMs)
-    .filter((sensorState) => sensorState.sensorMount === 'thigh')
-    .sort(sortGaitSensorStates);
-}
-
-export function resolveActiveLegPairs(sensorStates = [], options = {}) {
-  const { staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS } = options;
-  const thighs = filterActiveThighSensorStates(sensorStates, { staleAfterMs });
-  const shanks = filterActiveShankSensorStates(sensorStates, { staleAfterMs });
-  const pairs = [];
-
-  for (const side of ['L', 'R']) {
-    const thigh = thighs.find((sensorState) => sensorState.side === side);
-    const shank = shanks.find((sensorState) => sensorState.side === side);
-    if (thigh && shank) {
-      pairs.push({
-        side,
-        thighKey: thigh.sensorKey,
-        shankKey: shank.sensorKey,
-        thigh,
-        shank,
-      });
-    }
-  }
-
-  return pairs.sort((left, right) => getRealtimeSensorSideOrder(left.side) - getRealtimeSensorSideOrder(right.side));
-}
-
-export function hasActiveLegPairs(sensorStates = [], options = {}) {
-  return resolveActiveLegPairs(sensorStates, options).length > 0;
-}
-
-export function resolveActiveAnklePairs(sensorStates = [], options = {}) {
-  const { staleAfterMs = GAIT_SENSOR_STALE_AFTER_MS } = options;
-  const feet = filterActiveFootSensorStates(sensorStates, { staleAfterMs });
-  const shanks = filterActiveShankSensorStates(sensorStates, { staleAfterMs });
-  const pairs = [];
-
-  for (const side of ['L', 'R']) {
-    const foot = feet.find((sensorState) => sensorState.side === side);
-    const shank = shanks.find((sensorState) => sensorState.side === side);
-    if (foot && shank) {
-      pairs.push({
-        side,
-        footKey: foot.sensorKey,
-        shankKey: shank.sensorKey,
-        foot,
-        shank,
-      });
-    }
-  }
-
-  return pairs.sort((left, right) => getRealtimeSensorSideOrder(left.side) - getRealtimeSensorSideOrder(right.side));
-}
-
-export function hasActiveAnklePairs(sensorStates = [], options = {}) {
-  return resolveActiveAnklePairs(sensorStates, options).length > 0;
-}
-
-export function hasStreamingLegPairBleDevices(devices = []) {
-  const hasLeftPair = devices.some((device) => device.positionId === 'LEFT_THIGH' && device.status === 'connected' && device.packetCount > 0)
-    && devices.some((device) => device.positionId === 'LEFT_SHANK' && device.status === 'connected' && device.packetCount > 0);
-  const hasRightPair = devices.some((device) => device.positionId === 'RIGHT_THIGH' && device.status === 'connected' && device.packetCount > 0)
-    && devices.some((device) => device.positionId === 'RIGHT_SHANK' && device.status === 'connected' && device.packetCount > 0);
-
-  return hasLeftPair || hasRightPair;
+    .map((state) => state.sensorKey);
 }

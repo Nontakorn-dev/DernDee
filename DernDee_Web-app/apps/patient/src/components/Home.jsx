@@ -2,10 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
 import { fetchPatientDailyProgress } from '@shared/services/sessionService.js';
-import {
-    getBrowserBleDevicesSnapshot,
-    subscribeToBrowserBleDevices,
-} from '@shared/gateway/realtimeTransport.js';
+import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
 import {
     Home as HomeIcon,
     User,
@@ -24,8 +21,6 @@ import {
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import doctorImageSrc from '@shared/assets/images/doctor.png';
 
-const isBleDeviceConnected = (device) => device?.status === 'connected';
-
 const tapClass =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2';
 
@@ -39,7 +34,7 @@ const Home = () => {
     const { logOut, profile, refreshProfile, user } = useUserAuth();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
-    const [connectedCount, setConnectedCount] = useState(0);
+    const connectedCount = useSensorSummary((summary) => summary.connected);
     const [stepsProgress, setStepsProgress] = useState({ current: 0, target: 500 });
     const [heroImage, setHeroImage] = useState(doctorImageSrc);
 
@@ -72,15 +67,6 @@ const Home = () => {
 
         fetchUserProfile();
     }, [profile, refreshProfile, user]);
-
-    useEffect(() => {
-        const syncDevices = (devices = []) => {
-            setConnectedCount(devices.filter(isBleDeviceConnected).length);
-        };
-
-        syncDevices(getBrowserBleDevicesSnapshot());
-        return subscribeToBrowserBleDevices(syncDevices);
-    }, []);
 
     const handleLogout = async () => {
         try {

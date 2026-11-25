@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createScope } from '../shared/gamification/core/scope.js'
+import { createScope } from '../shared/lib/scope.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 

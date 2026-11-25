@@ -2,21 +2,21 @@ import { Engine } from './core/engine.js';
 import { Runner } from './core/runner.js';
 import { createInputSource } from './core/inputSource.js';
 import { prefs } from './core/sensor.js';
-import { store } from './core/store.js';
 import { progress } from './core/progress.js';
 import { Hud } from './ui/hud.js';
 import { Hub } from './ui/hub.js';
 import { SensorSheet } from './ui/sensorSheet.js';
 import { createRobotStageProvider } from './ui/robot.js';
-import { createSensorHub } from './sensor/sensorHub.js';
 import gamesList from './games/index.js';
 
 // The app: hub ↔ game transitions as a small state machine (hub → opening → running → hub).
 // Requests are queued and the latest one wins, so a fast "back" during loading, a double tap or
 // opening another game right after closing one can never leave a half-open game behind.
+// `sensors` is the host's sensor hub (shared/sensor/sensorHub.js); the app never disposes it.
 export class GameApp {
-  constructor(el, { scope, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList }) {
-    Object.assign(this, { el, scope, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games });
+  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList }) {
+    Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games });
+    this.releaseStream = null;
     this.state = 'boot';
     this.runner = null;
     this.pending = null;
@@ -25,7 +25,7 @@ export class GameApp {
     this.engine = new Engine(this.stageEl, { forceWebGL, motion, onLost: () => this.gpuLost() });
     scope.add(() => this.engine.dispose());
     this.input = createInputSource({ initial: prefs.mode });
-    this.sensors = createSensorHub({ scope, store, onFrame: (f) => this.input.pushDevice(f) });
+    scope.add(sensors.onFrame((f) => this.input.pushDevice(f)));
     this.hud = new Hud(el.querySelector('.hud'), { assetBase, motion });
     this.hub = new Hub(el.querySelector('.hub'), games, {
       scope, assetBase, onExit, patientName: patient?.name || '',
@@ -51,7 +51,6 @@ export class GameApp {
     this.engine.onTick = (dt) => { if (this.runner && (this.state === 'running' || this.state === 'opening')) this.runner.tick(dt); };
     this.hub.render();
     this.hub.setSensors(this.sensors.summary());
-    this.sensors.restore().catch(() => {});
     this.el.querySelector('.boot')?.classList.add('gone');
     this.state = 'hub';
     const id = this.deepLink === 'hash' ? decodeURIComponent(location.hash.slice(1)) : '';
@@ -115,7 +114,9 @@ export class GameApp {
       onExit: () => this.request({ type: 'close' }),
     });
     this.runner = r;
-    this.sensors.start();   // streams from every connected sensor, and from any paired during the game
+    // stream from every connected sensor (and any paired during the game); the next 2 s are the neutral pose
+    this.stopStream();
+    this.releaseStream = this.sensors.stream({ captureNeutral: true });
     await r.enter();
     if (this.runner !== r || runScope.disposed) return;
     if (this.engine.headless || this.engine.lost) this.hud.setView('simple');
@@ -131,17 +132,23 @@ export class GameApp {
     if (r) {
       this.hud.unmount();
       r.exit();
-      this.sensors.stop();
     }
+    this.stopStream();
     this.stageEl.classList.remove('on');
     if (this.state !== 'hub' || r) this.hub.show();
     if (this.deepLink === 'hash' && location.hash) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* sandboxed frame */ } }
     this.state = 'hub';
   }
 
+  stopStream() {
+    this.releaseStream?.();
+    this.releaseStream = null;
+  }
+
   dispose() {
     this.pending = null;
     if (this.runner) { const r = this.runner; this.runner = null; this.hud.unmount(); r.exit(); }
+    this.stopStream();
     this.sheet.dispose();
     this.hub.dispose();
   }

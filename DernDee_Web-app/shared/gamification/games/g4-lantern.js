@@ -1,8 +1,7 @@
-import * as THREE from 'three/webgpu';
 import { C, V, group, cyl, rbox, ball, torus, paperLantern, Track, stringLights, clamp, damp, lerp, ease, easeOutBack } from '../core/kit.js';
 import { SEATED } from '../core/body.js';
 import { oneD, band, pc, sec, score3 } from './common.js';
-import { tilt } from '../sensor/channels.js';
+import { tilt } from '../core/signals.js';
 
 // Knee extensors — seated long-arc quad. Straightening the knee pushes a bamboo lantern
 // pole (ไม้ค้ำโคม) up through the rings of its post, carrying the paper lantern on its hook;

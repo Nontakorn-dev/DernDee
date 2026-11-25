@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { C, V, group, rbox, cyl, ball, lathe, Track, basic, mat, halo, stringLights, clamp, damp, lerp } from '../core/kit.js';
+import { C, V, group, rbox, cyl, lathe, Track, basic, mat, halo, stringLights, clamp, damp } from '../core/kit.js';
 import { BASE } from '../core/body.js';
 import { oneD, band, pc, sec, score3 } from './common.js';
-import { tilt } from '../sensor/channels.js';
+import { tilt } from '../core/signals.js';
 
 // Knee flexors — standing hamstring curl holding a chair. A temple-fair strength tester
 // (ตีระฆังวัดแรง): bending the knee slides the golden puck up the tower and the bulbs light

@@ -88,31 +88,19 @@ const SESSION_TYPE_CONFIG = {
     description: 'General walking session',
     tone: 'blue',
   },
-  high_stepper: {
-    label: 'High Stepper',
-    description: 'Lift training with target clearance',
-    tone: 'emerald',
-  },
-  magic_plate: {
-    label: 'Magic Plate',
-    description: 'Balance and center-control training',
-    tone: 'amber',
-  },
-  rhythm_drummer: {
-    label: 'Rhythm Drummer',
-    description: 'Cadence and timing training',
-    tone: 'violet',
-  },
-  stepping_stones: {
-    label: 'Stepping Stones',
-    description: 'Step reach and landing control training',
-    tone: 'emerald',
-  },
   muscle_game: {
     label: 'StepD Muscle Game',
     description: 'Guided muscle exercise with IMU sensors',
     tone: 'emerald',
   },
+}
+
+// games that were removed from the app; their old sessions still show in history
+const RETIRED_SESSION_LABELS = {
+  high_stepper: 'High Stepper',
+  magic_plate: 'Magic Plate',
+  rhythm_drummer: 'Rhythm Drummer',
+  stepping_stones: 'Stepping Stones',
 }
 
 const DEFAULT_SESSION_TYPE_CONFIG = {
@@ -143,15 +131,6 @@ const normalizeSessionDetails = (details) => {
   return typeof details === 'object' && !Array.isArray(details) ? details : {}
 }
 
-const formatNumberValue = (value, digits = 0) => {
-  const numericValue = toFiniteNumber(value)
-  if (numericValue === null) {
-    return '-'
-  }
-
-  return numericValue.toFixed(digits)
-}
-
 const formatCountValue = (value, suffix = '') => {
   const numericValue = toFiniteNumber(value)
   if (numericValue === null) {
@@ -159,15 +138,6 @@ const formatCountValue = (value, suffix = '') => {
   }
 
   return `${Math.round(numericValue)}${suffix}`
-}
-
-const formatPercentValue = (value) => {
-  const numericValue = toFiniteNumber(value)
-  if (numericValue === null) {
-    return '-'
-  }
-
-  return `${Math.round(numericValue)}%`
 }
 
 const formatSecondsValue = (value) => {
@@ -179,8 +149,13 @@ const formatSecondsValue = (value) => {
   return formatDuration(Math.round(numericValue))
 }
 
-const getSessionTypeConfig = (sessionType) => SESSION_TYPE_CONFIG[sessionType] || DEFAULT_SESSION_TYPE_CONFIG
-const SUMMARY_ONLY_SESSION_TYPES = new Set(['high_stepper', 'magic_plate', 'rhythm_drummer', 'muscle_game'])
+const getSessionTypeConfig = (sessionType) => {
+  if (SESSION_TYPE_CONFIG[sessionType]) return SESSION_TYPE_CONFIG[sessionType]
+  const retired = RETIRED_SESSION_LABELS[sessionType]
+  return retired ? { ...DEFAULT_SESSION_TYPE_CONFIG, label: retired, description: 'Retired game' } : DEFAULT_SESSION_TYPE_CONFIG
+}
+// sessions saved as a summary only (no per-step gait rows)
+const SUMMARY_ONLY_SESSION_TYPES = new Set(['muscle_game'])
 
 const isMissingSessionDetailsColumnError = (error) => {
   const message = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`.toLowerCase()
@@ -236,77 +211,6 @@ const normalizeGaitMetricsInsertRow = (row, stepIndex) => {
 const buildSessionCardMetrics = (session) => {
   const details = session.details || {}
 
-  if (session.sessionType === 'high_stepper') {
-    const liftSuccess = toFiniteNumber(details.red_line_hits) ?? toFiniteNumber(session.totalSteps)
-    const targetReps = toFiniteNumber(details.target_reps)
-
-    return [
-      {
-        label: 'Red Line Hits',
-        value: formatCountValue(liftSuccess, ' times'),
-      },
-      {
-        label: 'Avg Cadence',
-        value: session.cadence ? `${session.cadence} /min` : '-',
-      },
-      {
-        label: 'Target Height',
-        value: toFiniteNumber(details.target_height_cm) !== null ? `${formatNumberValue(details.target_height_cm)} cm` : '-',
-      },
-      {
-        label: 'Goal Progress',
-        value: targetReps !== null && liftSuccess !== null
-          ? `${Math.round(liftSuccess)} / ${Math.round(targetReps)}`
-          : formatPercentValue(details.goal_progress_percent),
-      },
-    ]
-  }
-
-  if (session.sessionType === 'magic_plate') {
-    return [
-      {
-        label: 'Center Hold',
-        value: formatPercentValue(details.center_hold_percent),
-      },
-      {
-        label: 'Avg Deviation',
-        value: toFiniteNumber(details.avg_deviation_deg) !== null ? `${formatNumberValue(details.avg_deviation_deg, 1)}°` : '-',
-      },
-      {
-        label: 'Perfect Zone',
-        value: formatSecondsValue(details.time_in_zone_a_seconds),
-      },
-      {
-        label: 'Unstable Zone',
-        value: formatSecondsValue(details.time_in_zone_c_seconds),
-      },
-    ]
-  }
-
-  if (session.sessionType === 'rhythm_drummer') {
-    const targetScore = toFiniteNumber(details.target_score)
-    const score = toFiniteNumber(details.score)
-
-    return [
-      {
-        label: 'Score',
-        value: targetScore !== null && score !== null ? `${Math.round(score)} / ${Math.round(targetScore)}` : formatCountValue(score),
-      },
-      {
-        label: 'Best Streak',
-        value: formatCountValue(details.best_streak),
-      },
-      {
-        label: 'Avg Cadence',
-        value: session.cadence ? `${session.cadence} /min` : '-',
-      },
-      {
-        label: 'Target Tempo',
-        value: toFiniteNumber(details.target_bpm) !== null ? `${formatNumberValue(details.target_bpm)} BPM` : '-',
-      },
-    ]
-  }
-
   if (session.sessionType === 'muscle_game') {
     const done = toFiniteNumber(details.reps_success)
     const target = toFiniteNumber(details.reps_target)
@@ -328,33 +232,6 @@ const buildSessionCardMetrics = (session) => {
       {
         label: 'Active Time',
         value: formatSecondsValue(details.active_seconds),
-      },
-    ]
-  }
-
-  if (session.sessionType === 'stepping_stones') {
-    const completedLandings = toFiniteNumber(details.completed_landings)
-    const targetLandings = toFiniteNumber(details.target_landings)
-    const targetStepCm = toFiniteNumber(details.target_step_cm)
-
-    return [
-      {
-        label: 'Landings',
-        value: completedLandings !== null && targetLandings !== null
-          ? `${Math.round(completedLandings)} / ${Math.round(targetLandings)}`
-          : formatCountValue(completedLandings),
-      },
-      {
-        label: 'Target Reach',
-        value: targetStepCm !== null ? `${formatNumberValue(targetStepCm)} cm` : '-',
-      },
-      {
-        label: 'Mission Progress',
-        value: formatPercentValue(details.progress_percent),
-      },
-      {
-        label: 'Avg Stride',
-        value: toFiniteNumber(session.strideLength) !== null ? `${formatNumberValue(session.strideLength, 2)} m` : '-',
       },
     ]
   }

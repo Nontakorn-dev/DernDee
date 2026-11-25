@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSensorHub } from '../shared/gamification/sensor/sensorHub.js'
-import { MockDevice } from '../shared/gamification/sensor/mockDevice.js'
-import { createScope } from '../shared/gamification/core/scope.js'
-import { STATE } from '../shared/gamification/sensor/protocol.js'
+import { createSensorHub } from '../shared/sensor/sensorHub.js'
+import { MockDevice } from './support/mockDevice.mjs'
+import { createScope } from '../shared/lib/scope.js'
+import { STATE } from '../shared/sensor/protocol.js'
+import { ODR_CODE } from '../shared/sensor/sensorHub.js'
 
 // A fake Web Bluetooth device backed by the firmware port (MockDevice), driven in real time.
-function fakeSensor() {
-  const env = { dev: new MockDevice({ bootId: 0x1111 }), pose: 0, reachable: true, produced: 0, t0: Date.now(), chars: null }
+function fakeSensor(id = 'dev1') {
+  const env = { dev: new MockDevice({ bootId: 0x1111 }), pose: 0, reachable: true, hang: false, muted: false, connects: 0, produced: 0, t0: Date.now(), chars: null }
   class Char extends EventTarget {
     async startNotifications() { return this }
     async writeValueWithResponse(b) { if (!gatt.connected) throw new Error('gone'); env.dev.command(new Uint8Array(b)) }
@@ -15,10 +16,10 @@ function fakeSensor() {
   const server = { async getPrimaryService(u) { if (u === 'battery_service') throw new Error('none'); return { getCharacteristic: async (c) => (c.startsWith('5d3a0002') ? env.chars.data : c.startsWith('5d3a0003') ? env.chars.ctrl : env.chars.status) } } }
   const gatt = {
     connected: false,
-    async connect() { if (!env.reachable) throw new Error('out of range'); gatt.connected = true; env.dev.connect(); env.chars = { data: new Char(), ctrl: new Char(), status: new Char() }; return server },
+    async connect() { if (env.hang) return new Promise(() => {}); if (!env.reachable) throw new Error('out of range'); env.connects++; gatt.connected = true; env.dev.connect(); env.chars = { data: new Char(), ctrl: new Char(), status: new Char() }; return server },
     disconnect() { gatt.connected = false; env.dev.disconnect() },
   }
-  env.device = Object.assign(new EventTarget(), { id: 'dev1', name: 'StepD-TEST', gatt })
+  env.device = Object.assign(new EventTarget(), { id, name: `StepD-${id}`, gatt })
   env.drop = () => { env.reachable = false; gatt.disconnect(); env.device.dispatchEvent(new Event('gattserverdisconnected')) }
   env.timer = setInterval(() => {
     const want = Math.floor(((Date.now() - env.t0) * 52) / 1000)
@@ -27,7 +28,7 @@ function fakeSensor() {
       env.dev.produce([0, Math.round(Math.sin(r) * 4096), Math.round(Math.cos(r) * 4096), 0, 0, 0], Date.now() - env.t0)
       env.produced++
     }
-    if (!gatt.connected) return
+    if (!gatt.connected || env.muted) return
     for (const p of env.dev.poll(6)) {
       const ev = new Event('characteristicvaluechanged')
       Object.defineProperty(ev, 'target', { value: { value: new DataView(p.bytes.buffer) } })
@@ -49,11 +50,12 @@ test('the hub restarts the stream after a sensor reboot and after the firmware g
   const mem = {}
   const store = { getJSON: (k, f) => (k in mem ? JSON.parse(mem[k]) : f), setJSON: (k, v) => { mem[k] = JSON.stringify(v) } }
   let frames = 0
-  const hub = createSensorHub({ scope, store, onFrame: () => { frames++ } })
+  const hub = createSensorHub({ scope, store })
+  hub.onFrame(() => { frames++ })
   try {
     await hub.pair()
     hub.setRole('dev1', 'trunk')
-    hub.start()
+    hub.stream({ captureNeutral: true })
     assert.ok(await until(() => hub.summary().nodes[0].live, 3000), 'streams after START')
 
     // power-cycle: new boot id, idle, epoch 0 — must stream again without user action
@@ -88,7 +90,8 @@ function setup() {
   const mem = {}
   const store = { getJSON: (k, f) => (k in mem ? JSON.parse(mem[k]) : f), setJSON: (k, v) => { mem[k] = JSON.stringify(v) } }
   let last = null
-  const hub = createSensorHub({ scope, store, onFrame: (f) => { last = f } })
+  const hub = createSensorHub({ scope, store })
+  hub.onFrame((f) => { last = f })
   const tilt = () => last?.segments?.trunk?.tilt
   return { env, scope, hub, tilt, frameAt: () => last?.t ?? -1 }
 }
@@ -101,7 +104,7 @@ for (const [kind, held] of [['reboot', false], ['drop', false], ['reboot', true]
     try {
       await hub.pair()
       hub.setRole('dev1', 'trunk')
-      hub.start()
+      hub.stream({ captureNeutral: true })
       await sleep(3000)   // 2 s neutral at rest
       assert.ok(Math.abs(tilt()) < 1.5, `rest ${tilt()}`)
       env.pose = 40
@@ -139,5 +142,89 @@ test('neutral capture reports when no sensor is live, instead of waiting forever
   } finally {
     scope.dispose()
     clearInterval(env.timer)
+  }
+})
+
+test('stream leases: the highest requested rate wins, and the last release stops the sensor', { timeout: 20000 }, async () => {
+  const { env, scope, hub } = setup()
+  try {
+    await hub.pair()
+    assert.ok(await until(() => hub.summary().connected === 1, 3000), 'connected')
+    const releaseGame = hub.stream({ odr: ODR_CODE.HZ_52 })
+    assert.ok(await until(() => env.dev.state === STATE.STREAMING && env.dev.odr === ODR_CODE.HZ_52, 3000), '52 Hz for a game')
+    const releaseWalk = hub.stream({ odr: ODR_CODE.HZ_104 })
+    assert.ok(await until(() => env.dev.odr === ODR_CODE.HZ_104, 3000), '104 Hz once the walk lease opens')
+    releaseWalk()
+    assert.ok(await until(() => env.dev.odr === ODR_CODE.HZ_52, 3000), 'back to 52 Hz')
+    releaseGame()
+    releaseGame()   // a second release is harmless
+    assert.ok(await until(() => env.dev.state !== STATE.STREAMING, 3000), 'stopped after the last release')
+    assert.equal(hub.streaming, false)
+  } finally {
+    scope.dispose()
+    clearInterval(env.timer)
+  }
+})
+
+test('ordered samples arrive once each, in sequence, in g and deg/s, tagged with the role', { timeout: 20000 }, async () => {
+  const { env, scope, hub } = setup()
+  const samples = []
+  hub.onSamples((s) => samples.push(s))
+  try {
+    await hub.pair()
+    hub.setRole('dev1', 'shankL')
+    hub.stream({ odr: ODR_CODE.HZ_104 })
+    assert.ok(await until(() => samples.length > 100, 5000), 'samples flow')
+    for (let i = 1; i < samples.length; i++) assert.equal(samples[i].seq, samples[i - 1].seq + 1)
+    const s = samples.at(-1)
+    assert.equal(s.role, 'shankL')
+    assert.ok(Math.abs(s.az - 1) < 0.01, `az in g: ${s.az}`)
+    assert.ok(Number.isFinite(s.gx) && Number.isFinite(s.tMs))
+  } finally {
+    scope.dispose()
+    clearInterval(env.timer)
+  }
+})
+
+test('a link that stays "connected" but goes silent is torn down and reconnected', { timeout: 30000 }, async () => {
+  const warn = console.warn; console.warn = () => {}
+  const { env, scope, hub } = setup()
+  try {
+    await hub.pair()
+    hub.setRole('dev1', 'trunk')
+    hub.stream()
+    assert.ok(await until(() => hub.summary().nodes[0].live, 3000), 'live')
+    const connects = env.connects
+    env.muted = true   // GATT still reports connected, nothing arrives
+    assert.ok(await until(() => env.connects > connects, 12000), 'reconnected by the watchdog')
+    env.muted = false
+    assert.ok(await until(() => hub.summary().nodes[0].live, 5000), 'live again')
+  } finally {
+    scope.dispose()
+    clearInterval(env.timer)
+    console.warn = warn
+  }
+})
+
+test('a sensor whose connect hangs does not hold up another sensor for long', { timeout: 20000 }, async () => {
+  const warn = console.warn; console.warn = () => {}
+  const off = fakeSensor('off'), on = fakeSensor('on')
+  off.hang = true
+  const queue = [off.device, on.device]
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => queue.shift(), getDevices: async () => [] } }, configurable: true })
+  globalThis.window = { isSecureContext: true }
+  const scope = createScope('t')
+  const hub = createSensorHub({ scope, store: null })
+  try {
+    await hub.pair()   // hangs in gatt.connect()
+    await hub.pair()
+    const t0 = Date.now()
+    assert.ok(await until(() => hub.summary().nodes.find((n) => n.id === 'on')?.state === 'connected', 8000), 'second sensor connected')
+    assert.ok(Date.now() - t0 < 6000, `waited ${Date.now() - t0} ms behind the hung sensor`)
+  } finally {
+    scope.dispose()
+    clearInterval(off.timer)
+    clearInterval(on.timer)
+    console.warn = warn
   }
 })

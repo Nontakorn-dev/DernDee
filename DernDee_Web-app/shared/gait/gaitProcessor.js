@@ -1,7 +1,7 @@
 import { GaitEventDetector } from './gaitEventDetector.js';
 import { DEFAULT_SHANK_LENGTH_M } from './gaitCalibration.js';
 import { KalmanFilter } from './kalmanFilter.js';
-import { rawAccelToG, rawGyroToDps, accelToAngle, movingAverage } from './signalUtils.js';
+import { accelToAngle, movingAverage } from './signalUtils.js';
 import { VelocityIntegrator } from './velocityIntegrator.js';
 
 const SAMPLE_RATE = 100;
@@ -353,23 +353,14 @@ function normalizeTimestampField(sample) {
   return { valueMs: Date.now(), isAbsolute: true };
 }
 
-function getRawAxis(sample, key, arrayKey, arrayIndex) {
-  if (Number.isFinite(sample[key])) {
-    return sample[key];
-  }
-
-  if (Array.isArray(sample[arrayKey]) && Number.isFinite(sample[arrayKey][arrayIndex])) {
-    return sample[arrayKey][arrayIndex];
-  }
-
-  return 0;
-}
+// samples are in g and deg/s (see walkSample.js); a missing axis reads 0
+const axis = (sample, key) => (Number.isFinite(sample[key]) ? sample[key] : 0);
 
 function readGyroDps(sample, gyroBiasDps) {
   return {
-    gx: rawGyroToDps(getRawAxis(sample, 'gx', 'raw_gyro', 0)) - (gyroBiasDps?.gx ?? 0),
-    gy: rawGyroToDps(getRawAxis(sample, 'gy', 'raw_gyro', 1)) - (gyroBiasDps?.gy ?? 0),
-    gz: rawGyroToDps(getRawAxis(sample, 'gz', 'raw_gyro', 2)) - (gyroBiasDps?.gz ?? 0),
+    gx: axis(sample, 'gx') - (gyroBiasDps?.gx ?? 0),
+    gy: axis(sample, 'gy') - (gyroBiasDps?.gy ?? 0),
+    gz: axis(sample, 'gz') - (gyroBiasDps?.gz ?? 0),
   };
 }
 
@@ -442,8 +433,8 @@ export class GaitProcessor {
     const dtSeconds = this.getSampleIntervalSeconds(timestampMs);
     const gyro = readGyroDps(sample, this.gyroBiasDps);
     const gx = gyro.gx;
-    const aYg = rawAccelToG(getRawAxis(sample, 'ay', 'raw_accel', 1));
-    const aZg = rawAccelToG(getRawAxis(sample, 'az', 'raw_accel', 2));
+    const aYg = axis(sample, 'ay');
+    const aZg = axis(sample, 'az');
     const accelAngle = accelToAngle(aYg, aZg);
     const shankAngle = this.kalman.update(gx, accelAngle, dtSeconds);
 
@@ -487,8 +478,8 @@ export class GaitProcessor {
 
       const gyro = readGyroDps(sample, this.gyroBiasDps);
       const gx = gyro.gx;
-      const aYg = rawAccelToG(getRawAxis(sample, 'ay', 'raw_accel', 1));
-      const aZg = rawAccelToG(getRawAxis(sample, 'az', 'raw_accel', 2));
+      const aYg = axis(sample, 'ay');
+      const aZg = axis(sample, 'az');
 
       angVelDeg[i] = gx;
       ayG[i] = aYg;

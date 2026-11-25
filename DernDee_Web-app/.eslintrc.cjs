@@ -25,7 +25,7 @@ module.exports = {
   ],
   ignorePatterns: ['dist/', 'node_modules/'],
   rules: {
-    'no-unused-vars': 'off',
+    'no-unused-vars': ['error', { args: 'none', ignoreRestSiblings: true, varsIgnorePattern: '^React$' }],
     'react-hooks/exhaustive-deps': 'off',
     'react/react-in-jsx-scope': 'off',
     'react/prop-types': 'off',

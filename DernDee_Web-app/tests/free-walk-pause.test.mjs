@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FreeWalkSensorRuntime } from '../shared/gait/freeWalkSensorRuntime.js'
 import { GaitProcessor } from '../shared/gait/gaitProcessor.js'
-import { generateWalkingData } from '../shared/gait-dashboard/data/demoDataGenerator.js'
+import { generateWalkingData } from './support/walkingData.mjs'
 
 function harness() {
   const processors = []

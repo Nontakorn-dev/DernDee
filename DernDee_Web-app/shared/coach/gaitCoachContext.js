@@ -1,5 +1,4 @@
 import {
-  COACH_CUES,
   getAlertCoachCue,
   getAlertPraiseCue,
   getCoachCue,

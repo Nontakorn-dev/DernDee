@@ -7,7 +7,7 @@ import { sfx } from '../ui/sfx.js';
 import { voiceGuide } from '../ui/voice.js';
 import { COUNT_WORDS } from '../ui/hud.js';
 import { buildSessionRecord, isClinical } from '../adapters/sessionRecord.js';
-import { hasRoles, flatRoles } from '../sensor/channels.js';
+import { hasRoles, flatRoles } from './signals.js';
 
 const isArr = Array.isArray;
 export const CHEERS = ['เก่งมาก', 'เยี่ยมเลย', 'ดีมากเลย', 'สุดยอด', 'ทำได้ดีมาก', 'แข็งแรงขึ้นแล้ว'];

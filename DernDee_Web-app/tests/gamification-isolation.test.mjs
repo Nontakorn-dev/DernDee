@@ -5,37 +5,34 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const dir = path.join(root, 'shared/gamification')
+const shared = path.join(root, 'shared')
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(m?js|jsx)$/.test(e.name) ? [path.join(d, e.name)] : []))
 const IMPORT = /(?:^|[\s;])(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s*['"]([^'"]+)['"]/gm
 
-test('the gamification module only imports itself and three.js', () => {
-  const files = walk(dir)
-  assert.ok(files.length > 30)
-  for (const f of files) {
-    const src = fs.readFileSync(f, 'utf8')
-    for (const m of src.matchAll(IMPORT)) {
-      const spec = m[1] || m[2] || m[3]
-      const ok = spec.startsWith('./') || spec.startsWith('../') || spec === 'three' || spec.startsWith('three/')
-      assert.ok(ok, `${path.relative(root, f)} imports ${spec}`)
-      if (spec.startsWith('.')) {
-        const target = path.resolve(path.dirname(f), spec)
-        assert.ok(target.startsWith(dir + path.sep), `${path.relative(root, f)} reaches outside: ${spec}`)
-        assert.ok(fs.existsSync(target), `${path.relative(root, f)} → missing ${spec}`)
-      }
-      assert.ok(!/gateway|gait|trail|react/i.test(spec), `${path.relative(root, f)} imports old system: ${spec}`)
-    }
-  }
-})
+// Each framework-free module may only reach the folders listed for it (plus npm packages listed).
+const BOUNDARIES = {
+  'gamification': { dirs: ['gamification', 'lib', 'sensor'], packages: ['three'] },
+  'sensor': { dirs: ['sensor', 'lib'], packages: [] },
+  'lib': { dirs: ['lib'], packages: [] },
+}
 
-test('the standalone copy and the app copy are the same source', () => {
-  const gv2 = path.resolve(root, '../../gamificationV2')
-  if (!fs.existsSync(gv2)) return
-  for (const f of walk(dir)) {
-    const rel = path.relative(dir, f)
-    const other = path.join(gv2, 'src', rel)
-    assert.ok(fs.existsSync(other), `missing in gamificationV2/src: ${rel}`)
-    assert.equal(fs.readFileSync(other, 'utf8'), fs.readFileSync(f, 'utf8'), `differs: ${rel}`)
-  }
-  assert.equal(fs.readFileSync(path.join(gv2, 'styles.css'), 'utf8'), fs.readFileSync(path.join(dir, 'styles.css'), 'utf8'), 'styles.css differs')
-})
+for (const [name, rule] of Object.entries(BOUNDARIES)) {
+  test(`shared/${name} only imports ${[...rule.dirs.map((d) => `shared/${d}`), ...rule.packages].join(', ')}`, () => {
+    const dir = path.join(shared, name)
+    const allowed = rule.dirs.map((d) => path.join(shared, d) + path.sep)
+    for (const f of walk(dir)) {
+      const src = fs.readFileSync(f, 'utf8')
+      for (const m of src.matchAll(IMPORT)) {
+        const spec = m[1] || m[2] || m[3]
+        const rel = path.relative(root, f)
+        if (!spec.startsWith('.')) {
+          assert.ok(rule.packages.some((p) => spec === p || spec.startsWith(p + '/')), `${rel} imports ${spec}`)
+          continue
+        }
+        const target = path.resolve(path.dirname(f), spec)
+        assert.ok(allowed.some((a) => target.startsWith(a)), `${rel} reaches outside its boundary: ${spec}`)
+        assert.ok(fs.existsSync(target), `${rel} → missing ${spec}`)
+      }
+    }
+  })
+}

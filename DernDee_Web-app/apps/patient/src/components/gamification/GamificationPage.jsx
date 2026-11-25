@@ -2,11 +2,12 @@ import React, { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx'
 import { createGamificationApp } from '@shared/gamification/index.js'
+import { getSensorHub } from '@shared/sensor/sensorService.js'
 import stylesheetUrl from '@shared/gamification/styles.css?url'
 import { saveExerciseSession } from './saveExerciseSession.js'
 
-// /exercise — the StepD muscle games. The game module is self-contained (own engine, sensors and
-// styles in a shadow root); this page only gives it the signed-in patient, a way back, and the
+// /exercise — the StepD muscle games. The game module is self-contained (own engine and styles in
+// a shadow root); this page gives it the app's sensor hub, the signed-in patient, a way back and the
 // session save. StrictMode mounts twice in development: dispose() is safe during start-up.
 const ASSET_BASE = `${import.meta.env.BASE_URL || '/'}gamification/`
 
@@ -27,6 +28,7 @@ export default function GamificationPage() {
     if (!el) return undefined
     // patientId is captured here: a record is always saved for the patient whose game it was
     const app = createGamificationApp(el, {
+      sensors: getSensorHub(),
       assetBase: ASSET_BASE,
       stylesheetUrl,
       storagePrefix: `stepd.g.${patientId || 'guest'}.`,

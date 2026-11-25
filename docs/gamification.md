@@ -8,23 +8,24 @@ weak-internet home use, and a lossless raw 6-axis link as the basis for the TCN 
 
 | Path | What |
 | --- | --- |
-| `gamificationV2/` (repo root sibling) | standalone demo (`index.html`), same source in `src/` |
-| `DernDee_Web-app/shared/gamification/` | the module used by the web app — byte-identical to `gamificationV2/src` + `styles.css` |
+| `DernDee_Web-app/shared/gamification/` | the game module (engine, games, HUD, voice) |
+| `DernDee_Web-app/shared/sensor/` | the app's MG24 sensor stack; the games use the hub the host passes in (see `sensor-ble.md`) |
 | `DernDee_Web-app/public/gamification/` | 3D model, recorded Thai voice clips, logo |
 | `apps/patient/src/components/gamification/GamificationPage.jsx` | route `/exercise` (lazy chunk) |
 | `apps/patient/src/components/gamification/saveExerciseSession.js` | the only link to `persistSessionFromFrontend` |
 
-The module imports nothing outside its folder except `three` (enforced by
-`tests/gamification-isolation.test.mjs`). It does not use the old gait / gateway / trail code.
+The module imports only itself, `shared/lib`, `shared/sensor` and `three` (enforced by
+`tests/gamification-isolation.test.mjs`). It no longer matches the standalone `gamificationV2/` demo byte for byte.
 
 ## Host API
 
 ```js
 const app = createGamificationApp(el, {
+  sensors: getSensorHub(),   // required: the app-wide hub (shared/sensor/sensorService.js)
   assetBase: '/gamification/', stylesheetUrl, storagePrefix: `stepd.g.${userId}.`,
   patient: { id, name }, onExit, onSessionComplete: (record) => ({ status }), deepLink: 'hash', forceWebGL: false,
 })
-await app.ready; app.pushSensorFrame(frame); app.dispose()
+await app.ready; app.dispose()   // dispose releases the game's sensor stream, the hub stays connected
 ```
 
 The app renders inside an open shadow root with its own stylesheet (no Tailwind / global CSS crossover).
@@ -42,7 +43,7 @@ sensors with battery / lost / retransmitted). Simulated or manual play is a demo
 ## Sensors
 
 Web Bluetooth (Chrome / Edge on Android tablets and desktops; iOS has no Web Bluetooth → demo mode).
-Pair from the hub's sensor pill; choose where each sensor is worn. Per game:
+Pair on the device page (`/device-connection`) or from the game hub's sensor pill; choose where each sensor is worn. Sensors stay connected between pages. Per game:
 
 | Game | Segment(s) | Signal |
 | --- | --- | --- |
@@ -64,9 +65,9 @@ data returns. A sensor that rebooted, or that stopped after its 60 s retention g
 automatically (at most once per 2 s). Backlog replayed after a reconnect keeps the tilt filter continuous
 but does not drive the game.
 
-Raw data: the BLE link delivers every 6-axis sample exactly once and in order (the `onOrdered` hook of
-`sensor/sensorHub.js`), with exact gap reports. **v1 does not record or upload that raw stream**: only the
-per-rep session record is saved. A dataset recorder (e.g. IndexedDB + upload) plugs into `onOrdered`.
+Raw data: the BLE link delivers every 6-axis sample exactly once and in order (`hub.onSamples` in
+`shared/sensor/sensorHub.js`), with exact gap reports. **v1 does not record or upload that raw stream**: only the
+per-rep session record is saved. A dataset recorder (e.g. IndexedDB + upload) plugs into `hub.onSamples`.
 
 Sunrise (sit-to-stand) shows and scores left/right loading only when force channels are present (or in
 the demo modes). With a thigh IMU alone the weight tile is omitted from the summary and the saved record.

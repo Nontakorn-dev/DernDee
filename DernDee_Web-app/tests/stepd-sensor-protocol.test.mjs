@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { crc16 } from '../shared/gamification/sensor/crc16.js'
-import * as P from '../shared/gamification/sensor/protocol.js'
+import { crc16 } from '../shared/sensor/crc16.js'
+import * as P from '../shared/sensor/protocol.js'
 
 // Golden vectors — identical copies live in Hardware/xiao_mg24_imu/host_tests/test_protocol.cpp
 const GOLDEN = {

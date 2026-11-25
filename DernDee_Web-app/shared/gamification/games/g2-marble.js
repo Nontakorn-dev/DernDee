@@ -4,7 +4,7 @@ import { V, ball, cylBetween, Track, mat, basic, halo, damp, clamp, ease, easeOu
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { SEATED } from '../core/body.js';
 import { pc, sec, score3 } from './common.js';
-import { leanVector } from '../sensor/channels.js';
+import { leanVector } from '../core/signals.js';
 
 // Back extensors — seated trunk control read from the seat centre of pressure (CoP).
 // A clear lotus pond seen from above: leaning moves the glowing pearl along the dotted

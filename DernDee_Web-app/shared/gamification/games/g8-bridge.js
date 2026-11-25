@@ -3,7 +3,7 @@ import { C, V, group, rbox, cyl, ball, torus, lathe, cylBetween, Track, mat, wat
 import { SEATED } from '../core/body.js';
 import { produce, pile, radius } from './produce.js';
 import { oneD, band, sec, score3 } from './common.js';
-import { tilt } from '../sensor/channels.js';
+import { tilt } from '../core/signals.js';
 
 // Dorsiflexors — seated toe raise. Lifting the toes turns the big wooden wheel and raises
 // the canal drawbridge, just like the foot tipping up. Hold it in the band while the

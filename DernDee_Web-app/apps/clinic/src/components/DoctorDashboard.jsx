@@ -242,13 +242,6 @@ const DoctorDashboard = () => {
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
                             <button
-                                onClick={() => window.location.assign('/gait-dashboard')}
-                                className="px-4 sm:px-6 py-2 sm:py-3 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-bold text-sm sm:text-base transition-all duration-300 shadow-lg hover:shadow-xl flex items-center gap-2"
-                            >
-                                <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
-                                <span>Gait Dashboard</span>
-                            </button>
-                            <button
                                 onClick={() => navigate('/chat')}
                                 className="px-4 sm:px-6 py-2 sm:py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold text-sm sm:text-base transition-all duration-300 shadow-lg hover:shadow-xl flex items-center gap-2"
                             >
@@ -365,16 +358,6 @@ const DoctorDashboard = () => {
                                             </span>
                                         </div>
                                         <div className="flex flex-wrap gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    navigate(`/live-gait/${patient.id}`);
-                                                }}
-                                                className="inline-flex items-center justify-center rounded-xl bg-indigo-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-all duration-300 hover:bg-indigo-600 hover:shadow-lg"
-                                            >
-                                                Open Live Graph
-                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={(event) => {
