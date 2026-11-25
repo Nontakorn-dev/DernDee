@@ -117,7 +117,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .hub-head p { margin: 0; font-size: 19px; line-height: 1.55; color: var(--h-ink-2); max-width: 54ch; }
 
 .points {
-  flex: 0 1 360px; display: flex; align-items: center; gap: 18px; padding: 18px 24px 18px 18px; border-radius: 20px;
+  display: flex; align-items: center; gap: 18px; padding: 18px 24px 18px 18px; border-radius: 20px;
   background: linear-gradient(135deg, #fff 0%, #f5fafb 55%, #eef6f9 100%); border: 1px solid var(--h-line); box-shadow: var(--h-shadow);
 }
 .coin { width: 80px; height: 80px; flex: none; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(160deg, #fdf6e3, #faedcc); box-shadow: inset 0 0 0 1px #f1e2bb; }
@@ -181,7 +181,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
   .brand-logo { height: 38px; }
   .hub-head h1 { font-size: 30px; }
   .hub-head p { font-size: 17px; }
-  .points { flex: 1 1 100%; padding: 14px 18px 14px 14px; gap: 14px; border-radius: 18px; }
+  .points { padding: 14px 18px 14px 14px; gap: 14px; border-radius: 18px; }
   .coin { width: 64px; height: 64px; border-radius: 14px; }
   .coin svg { width: 44px; height: 44px; }
   .pt-v b { font-size: 32px; }
@@ -857,8 +857,11 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
    Redesign additions (StepD gamification v2.1)
    ====================================================================== */
 
-/* hub head: today's goal ring, streak and points side by side */
-.head-stats { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px; flex: 0 1 auto; }
+/* hub head: today's goal ring, streak and points in one row; on a phone goal + streak share a row
+   and points takes the full width below, so the card edges line up */
+.head-stats { display: grid; grid-template-columns: auto minmax(170px, auto) minmax(280px, 1fr); align-items: stretch; gap: 14px; flex: 0 1 auto; }
+@media (max-width: 1100px) { .head-stats { flex: 1 1 100%; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr); } }
+@media (max-width: 640px) { .head-stats { grid-template-columns: auto minmax(0, 1fr); } .head-stats .points { grid-column: 1 / -1; } }
 .goal, .streak { display: flex; align-items: center; gap: 12px; padding: 14px 20px 14px 14px; border-radius: 20px; background: #fff; border: 1px solid var(--h-line); box-shadow: var(--h-shadow); }
 .goal { position: relative; padding: 10px; }
 .goal svg { width: 84px; height: 84px; display: block; }
@@ -872,7 +875,6 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .streak .flame svg { width: 26px; height: 26px; }
 .streak b { display: block; font-size: 30px; font-weight: 700; line-height: 1.1; color: var(--h-ink); font-variant-numeric: tabular-nums; }
 .streak small { font-size: 16px; color: var(--h-ink-2); }
-.points { flex: 0 1 320px; }
 
 /* sensor status pill (hub) and chip (game bar) */
 .sensor-pill, .src-chip {
@@ -900,9 +902,11 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .chip.kit.imu { background: var(--primary-soft); color: var(--primary-deep); }
 .game.done-today .g-num { background: var(--green); }
 @media (max-width: 640px) { .game { grid-template-areas: "icon title" "blurb blurb" "chips chips" "start start" "levels levels"; } }
-/* host activities (Free Walk): a game card without levels */
-.game.activity { grid-template-areas: "icon title start" "blurb blurb blurb" "chips chips chips"; }
+/* host activities (Free Walk): a full-width game card without levels, then the games' heading */
+.game.activity { grid-column: 1 / -1; grid-template-areas: "icon title start" "blurb blurb blurb" "chips chips chips"; }
 @media (max-width: 640px) { .game.activity { grid-template-areas: "icon title" "blurb blurb" "chips chips" "start start"; } }
+.list-h { grid-column: 1 / -1; margin: 12px 0 -4px; font-size: 24px; font-weight: 600; color: var(--h-ink); }
+@media (max-width: 640px) { .list-h { margin-top: 6px; font-size: 21px; } }
 
 /* progress pips (≤ 10 reps): one dot per rep, filled in StepD blue */
 .pips { display: flex; gap: 6px; }

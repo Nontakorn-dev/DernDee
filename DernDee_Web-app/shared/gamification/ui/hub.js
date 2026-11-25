@@ -54,6 +54,12 @@ export class Hub {
     const list = this.root.querySelector('.game-list');
     this.activities.forEach((a, i) => list.append(this.activityCard(a, i)));
     const offset = this.activities.length;
+    if (offset) {
+      const heading = document.createElement('h2');
+      heading.className = 'list-h';
+      heading.textContent = `เกมฝึกกล้ามเนื้อ ${this.games.length} ท่า`;
+      list.append(heading);
+    }
     this.games.forEach((spec, i) => {
       const card = document.createElement('article');
       card.className = 'game';

@@ -103,12 +103,13 @@ export const GAME_ART = {
     <path d="M6.5 37h13a6.5 4 0 0 1-13 0z" fill="#9fd3d8"/><path d="M44.5 32h13a6.5 4 0 0 1-13 0z" fill="#9fd3d8"/>
     <circle cx="13" cy="34" r="3.3" fill="#f4a261"/><circle cx="51" cy="29" r="3.3" fill="#ef8fa6"/>`),
   walk: art(`
-    <path d="M8 54c10-4 18-12 24-22s14-17 24-20" stroke="#9cc9a8" stroke-width="7" stroke-opacity=".55"/>
-    <ellipse cx="15" cy="47" rx="3.2" ry="5" fill="#a8dcc8" transform="rotate(-50 15 47)"/>
-    <ellipse cx="27" cy="38" rx="3.2" ry="5" fill="#a8dcc8" transform="rotate(-40 27 38)"/>
-    <ellipse cx="37" cy="27" rx="3.2" ry="5" fill="#a8dcc8" transform="rotate(-35 37 27)"/>
-    <ellipse cx="49" cy="18" rx="3.2" ry="5" fill="#a8dcc8" transform="rotate(-25 49 18)"/>
-    <path d="M52 8v8M52 8l6 2.5-6 2.5" fill="#f4b13d"/>`),
+    <path d="M9 57h46" stroke="#9cc9a8"/>
+    <ellipse cx="22" cy="43" rx="6.5" ry="10" transform="rotate(-8 22 43)" fill="#a8dcc8"/>
+    <circle cx="27.6" cy="29.6" r="2.4" fill="#a8dcc8"/><circle cx="23.8" cy="28" r="2" fill="#a8dcc8"/>
+    <circle cx="20.3" cy="28.4" r="1.7" fill="#a8dcc8"/><circle cx="17.3" cy="30.1" r="1.5" fill="#a8dcc8"/>
+    <ellipse cx="43" cy="27" rx="6.5" ry="10" transform="rotate(8 43 27)" fill="#a8dcc8"/>
+    <circle cx="38.2" cy="13.4" r="2.4" fill="#a8dcc8"/><circle cx="42" cy="11.9" r="2" fill="#a8dcc8"/>
+    <circle cx="45.5" cy="12.3" r="1.7" fill="#a8dcc8"/><circle cx="48.4" cy="14.1" r="1.5" fill="#a8dcc8"/>`),
 };
 
 export const COIN = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="#f6c453" stroke="#d99a1e" stroke-width="2.5"/><circle cx="24" cy="24" r="13.5" fill="none" stroke="#fff3cf" stroke-width="2"/><path d="M24 14.5l7 9.5-7 9.5-7-9.5z" fill="#fff6dc" stroke="#d99a1e" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
