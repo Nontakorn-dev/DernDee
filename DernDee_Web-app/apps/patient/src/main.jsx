@@ -45,6 +45,8 @@ const OpenPlainPlay = lazy(() =>
   import('@trail/components/clinical/PlainRoute').then((module) => ({ default: module.OpenPlainPlay })),
 )
 
+const GamificationPage = lazy(() => import('@patient/components/gamification/GamificationPage.jsx'))
+
 function PageFallback() {
   return <div className="min-h-screen bg-[#D7E6F2]" />
 }
@@ -121,6 +123,10 @@ const router = createBrowserRouter([
   {
     path: "/clinic/gait-dashboard",
     element: <ProtectedRoute><Navigate to="/gait-dashboard" replace /></ProtectedRoute>
+  },
+  {
+    path: "/exercise",
+    element: <ProtectedRoute><GamificationPage /></ProtectedRoute>
   },
   {
     path: "/game/clearance",

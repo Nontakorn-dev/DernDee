@@ -108,6 +108,11 @@ const SESSION_TYPE_CONFIG = {
     description: 'Step reach and landing control training',
     tone: 'emerald',
   },
+  muscle_game: {
+    label: 'StepD Muscle Game',
+    description: 'Guided muscle exercise with IMU sensors',
+    tone: 'emerald',
+  },
 }
 
 const DEFAULT_SESSION_TYPE_CONFIG = {
@@ -175,7 +180,7 @@ const formatSecondsValue = (value) => {
 }
 
 const getSessionTypeConfig = (sessionType) => SESSION_TYPE_CONFIG[sessionType] || DEFAULT_SESSION_TYPE_CONFIG
-const SUMMARY_ONLY_SESSION_TYPES = new Set(['high_stepper', 'magic_plate', 'rhythm_drummer'])
+const SUMMARY_ONLY_SESSION_TYPES = new Set(['high_stepper', 'magic_plate', 'rhythm_drummer', 'muscle_game'])
 
 const isMissingSessionDetailsColumnError = (error) => {
   const message = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`.toLowerCase()
@@ -298,6 +303,31 @@ const buildSessionCardMetrics = (session) => {
       {
         label: 'Target Tempo',
         value: toFiniteNumber(details.target_bpm) !== null ? `${formatNumberValue(details.target_bpm)} BPM` : '-',
+      },
+    ]
+  }
+
+  if (session.sessionType === 'muscle_game') {
+    const done = toFiniteNumber(details.reps_success)
+    const target = toFiniteNumber(details.reps_target)
+    const stars = toFiniteNumber(details.stars)
+
+    return [
+      {
+        label: 'Exercise',
+        value: details.game_name ? `${details.game_name}${toFiniteNumber(details.level) !== null ? ` · L${Math.round(details.level)}` : ''}` : '-',
+      },
+      {
+        label: 'Reps on Target',
+        value: done !== null && target !== null ? `${Math.round(done)} / ${Math.round(target)}` : formatCountValue(done),
+      },
+      {
+        label: 'Stars',
+        value: stars !== null ? `${'★'.repeat(Math.max(0, Math.min(3, Math.round(stars))))}${details.completed === false ? ' (stopped)' : ''}` : '-',
+      },
+      {
+        label: 'Active Time',
+        value: formatSecondsValue(details.active_seconds),
       },
     ]
   }

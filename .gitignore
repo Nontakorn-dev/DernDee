@@ -10,3 +10,8 @@ DernDee_Web-app/.env.*.local
 
 # Ignore Mac OS files
 .DS_Store
+
+# Python / tool caches and local logs
+__pycache__/
+*.pyc
+logs/

@@ -33,6 +33,8 @@
 | `docs/supabase-cloud-data-layer.md` | Supabase schema, migrations, RLS, outbox, และ operational notes |
 | `docs/current-gait-detection-and-integration.md` | อธิบาย algorithm ที่รันอยู่จริงใน gait runtime ปัจจุบัน |
 | `docs/sota-stroke-gait-analysis-prd.md` | PRD สำหรับ target product direction, performance goals, gaps, และ roadmap ของ stroke gait analysis |
+| `docs/gamification.md` | StepD exercise games (route `/exercise`), host API, saved session record `stepd.exercise.v1`, sensor roles |
+| `docs/stepd-sensor-protocol.md` | BLE protocol v1 ระหว่าง XIAO MG24 Sense กับ web client: packet layout, commands, กติกาส่งข้อมูลไม่ให้หาย |
 
 ## สรุปสถาปัตย์ปัจจุบัน
 

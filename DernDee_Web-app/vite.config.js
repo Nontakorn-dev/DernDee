@@ -427,7 +427,7 @@ export default defineConfig(({ mode }) => {
         ],
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,webmanifest}'],
-          globIgnores: ['**/node_modules/**', '**/game/**', '**/Avatar/**'],
+          globIgnores: ['**/node_modules/**', '**/game/**', '**/Avatar/**', '**/gamification/**'],
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         },
         manifest: {
@@ -461,6 +461,9 @@ export default defineConfig(({ mode }) => {
         { find: '@patient', replacement: path.resolve(__dirname, 'apps/patient/src') },
         { find: '@clinic', replacement: path.resolve(__dirname, 'apps/clinic/src') },
         { find: '@trail', replacement: path.resolve(__dirname, 'apps/patient/src/trail-quest') },
+        // the exercise games (shared/gamification) use the WebGPU build of three.js; addons that
+        // import plain 'three' must get the same build (standalone demo does this with an importmap)
+        { find: /^three$/, replacement: 'three/webgpu' },
         // Live.connect() needs BrowserWebSocket.connect(). The Node build of
         // @google/genai returns a native WebSocket, which throws
         // "X is not a function" after minify (seen as "FI is not a function").

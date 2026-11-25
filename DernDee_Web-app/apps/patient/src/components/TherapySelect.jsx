@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, ArrowLeft, Footprints, Map, Mountain, Target, Music, Timer, Accessibility } from 'lucide-react';
+import { Activity, ArrowLeft, Footprints, Map, Mountain, Target, Music, Timer, Accessibility, Dumbbell } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import {
     getBrowserBleDevicesSnapshot,
@@ -28,6 +28,18 @@ const TherapySelect = () => {
     const trailReady = isTrailQuestReady(devices);
 
     const therapyModes = [
+        {
+            id: 'exercise',
+            title: 'StepD Muscle Games',
+            description: '9 physio exercises with guided targets.',
+            icon: Dumbbell,
+            iconBg: 'bg-teal-100',
+            iconColor: 'text-teal-700',
+            route: '/exercise',
+            hidden: false,
+            ready: true,
+            guide: null,
+        },
         {
             id: 'trail',
             title: 'Trail Quest',

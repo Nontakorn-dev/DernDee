@@ -30,8 +30,8 @@ const char *SENSOR_ID = "DernDee_R_Foot";
 
 const int IMU_INTERVAL_MS = 10; // 100 Hz outgoing packet rate
 const int LED_PIN = 2;
-const int I2C_SDA_PIN = 4;
-const int I2C_SCL_PIN = 5;
+const int I2C_SDA_PIN = 6;
+const int I2C_SCL_PIN = 7;
 const uint16_t IMU_PACKET_MAGIC = 0xAA55;
 const uint8_t IMU_PACKET_VERSION = 1;
 const uint8_t IMU_RING_BUFFER_CAPACITY = 12;
