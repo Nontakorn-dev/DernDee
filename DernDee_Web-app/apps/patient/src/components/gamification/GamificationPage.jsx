@@ -6,10 +6,24 @@ import { getSensorHub } from '@shared/sensor/sensorService.js'
 import stylesheetUrl from '@shared/gamification/styles.css?url'
 import { saveExerciseSession } from './saveExerciseSession.js'
 
-// /exercise — the StepD muscle games. The game module is self-contained (own engine and styles in
-// a shadow root); this page gives it the app's sensor hub, the signed-in patient, a way back and the
-// session save. StrictMode mounts twice in development: dispose() is safe during start-up.
+// /therapy — choose a therapy: Free Walk and the StepD muscle games on one page. The game module is
+// self-contained (own engine and styles in a shadow root); this page gives it the app's sensor hub,
+// the signed-in patient, the Free Walk card, a way back and the session save. StrictMode mounts
+// twice in development: dispose() is safe during start-up.
 const ASSET_BASE = `${import.meta.env.BASE_URL || '/'}gamification/`
+
+// Free Walk opens its own page, which asks for a shank sensor if none is connected
+const freeWalkCard = (open) => ({
+  id: 'walk',
+  name: 'เดินอิสระ',
+  action: 'เดินฝึกพร้อมโค้ช AI',
+  blurb: 'เดินไป–กลับบนทางเดินตามจังหวะของคุณ ระบบนับก้าว วัดความยาวก้าว ความเร็ว และจังหวะการเดิน โค้ชพูดแนะนำระหว่างเดิน',
+  chips: ['การเดิน', 'ยืน · เดินบนทางเดิน'],
+  kit: 'เซนเซอร์หน้าแข้ง',
+  cta: 'เริ่มเดิน',
+  hue: [148, 48],
+  onOpen: open,
+})
 
 export default function GamificationPage() {
   const hostRef = useRef(null)
@@ -29,12 +43,13 @@ export default function GamificationPage() {
     // patientId is captured here: a record is always saved for the patient whose game it was
     const app = createGamificationApp(el, {
       sensors: getSensorHub(),
+      activities: [freeWalkCard(() => navigateRef.current('/walk-session'))],
       assetBase: ASSET_BASE,
       stylesheetUrl,
       storagePrefix: `stepd.g.${patientId || 'guest'}.`,
       patient: { id: patientId, name: nameRef.current },
       deepLink: 'hash',
-      onExit: () => navigateRef.current('/therapy'),
+      onExit: () => navigateRef.current('/home'),
       onSessionComplete: (record) => saveExerciseSession(record, { patientId }),
     })
     appRef.current = app
@@ -53,7 +68,7 @@ export default function GamificationPage() {
     <div
       ref={hostRef}
       style={{ position: 'fixed', inset: 0, background: '#eef5f6', overflow: 'hidden' }}
-      aria-label="StepD exercise games"
+      aria-label="เลือกการฝึก"
     />
   )
 }

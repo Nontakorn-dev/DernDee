@@ -13,7 +13,7 @@
 ```mermaid
 flowchart LR
     A[XIAO MG24 IMU firmware] -->|BLE StepD protocol v1| B[shared/sensor: sensor hub]
-    B --> C[StepD Muscle Games /exercise]
+    B --> C[StepD Muscle Games /therapy]
     B --> D[Free Walk /walk-session + AI coach]
     C --> E[Session outbox IndexedDB]
     D --> E
@@ -77,7 +77,7 @@ apply ตามลำดับชื่อไฟล์ใน `supabase/migration
 ## Patient flow
 
 1. `/device-connection` — เพิ่มเซนเซอร์และเลือกตำแหน่งที่ติด
-2. `/therapy` — เลือก **StepD Muscle Games** หรือ **Free Walk** (Free Walk ต้องมีเซนเซอร์หน้าแข้ง)
+2. `/therapy` — หน้าเลือกการฝึก: การ์ด **เดินอิสระ (Free Walk)** และเกม StepD 9 ท่าอยู่ในหน้าเดียวกัน (Free Walk ต้องมีเซนเซอร์หน้าแข้ง)
 3. จบการฝึก → บันทึก session → ดูใน `/history`, แพทย์ดูใน clinic app
 
 ## Deploy (Vercel)

@@ -11,7 +11,7 @@ weak-internet home use, and a lossless raw 6-axis link as the basis for the TCN 
 | `DernDee_Web-app/shared/gamification/` | the game module (engine, games, HUD, voice) |
 | `DernDee_Web-app/shared/sensor/` | the app's MG24 sensor stack; the games use the hub the host passes in (see `sensor-ble.md`) |
 | `DernDee_Web-app/public/gamification/` | 3D model, recorded Thai voice clips, logo |
-| `apps/patient/src/components/gamification/GamificationPage.jsx` | route `/exercise` (lazy chunk) |
+| `apps/patient/src/components/gamification/GamificationPage.jsx` | route `/therapy` (lazy chunk): the therapy menu — Free Walk card + the games |
 | `apps/patient/src/components/gamification/saveExerciseSession.js` | the only link to `persistSessionFromFrontend` |
 
 The module imports only itself, `shared/lib`, `shared/sensor` and `three` (enforced by
@@ -22,6 +22,7 @@ The module imports only itself, `shared/lib`, `shared/sensor` and `three` (enfor
 ```js
 const app = createGamificationApp(el, {
   sensors: getSensorHub(),   // required: the app-wide hub (shared/sensor/sensorService.js)
+  activities: [{ id, name, action, blurb, chips, kit, cta, hue, onOpen }],   // host cards shown before the games (Free Walk)
   assetBase: '/gamification/', stylesheetUrl, storagePrefix: `stepd.g.${userId}.`,
   patient: { id, name }, onExit, onSessionComplete: (record) => ({ status }), deepLink: 'hash', forceWebGL: false,
 })

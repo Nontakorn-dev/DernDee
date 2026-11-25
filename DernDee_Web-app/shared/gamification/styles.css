@@ -900,6 +900,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .chip.kit.imu { background: var(--primary-soft); color: var(--primary-deep); }
 .game.done-today .g-num { background: var(--green); }
 @media (max-width: 640px) { .game { grid-template-areas: "icon title" "blurb blurb" "chips chips" "start start" "levels levels"; } }
+/* host activities (Free Walk): a game card without levels */
+.game.activity { grid-template-areas: "icon title start" "blurb blurb blurb" "chips chips chips"; }
+@media (max-width: 640px) { .game.activity { grid-template-areas: "icon title" "blurb blurb" "chips chips" "start start"; } }
 
 /* progress pips (≤ 10 reps): one dot per rep, filled in StepD blue */
 .pips { display: flex; gap: 6px; }

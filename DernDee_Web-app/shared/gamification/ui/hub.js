@@ -14,17 +14,19 @@ const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'ส�
 const fmt = (n) => n.toLocaleString('en-US');
 const RING = 2 * Math.PI * 26;
 
-// Home screen: greeting, today's goal and streak, points and sensors, then one card per game with
-// its working muscle, posture, the kit it needs and its three levels (ด่าน 1–3).
+// Home screen: greeting, today's goal and streak, points and sensors, then the host's activities
+// (e.g. Free Walk) and one card per game with its working muscle, posture, the kit it needs and its
+// three levels (ด่าน 1–3).
+//   activity = { id, name, action, blurb, chips: [], kit, cta, hue: [h, s], onOpen }
 export class Hub {
-  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '' }) {
-    Object.assign(this, { root, games, onPick, onExit, onSensors, assetBase, patientName });
+  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '', activities = [] }) {
+    Object.assign(this, { root, games, onPick, onExit, onSensors, assetBase, patientName, activities });
     this.scope = scope.child('hub');
     this.hideOff = null;
   }
 
   render() {
-    const exit = this.onExit ? `<button class="nav-back hub-exit" aria-label="กลับไปหน้าเลือกการฝึก">${I.back}</button>` : '';
+    const exit = this.onExit ? `<button class="nav-back hub-exit" aria-label="กลับหน้าหลัก">${I.back}</button>` : '';
     this.root.innerHTML = `
       <div class="hub-bar" role="banner">${exit}<img class="brand-logo" src="${this.assetBase}assets/stepd-logo.png" alt="StepD"><div class="spacer"></div>
         <button class="sensor-pill demo" aria-label="เซนเซอร์"><i></i><span>ยังไม่ได้เชื่อมเซนเซอร์</span></button>
@@ -35,7 +37,7 @@ export class Hub {
       <main class="hub-inner">
         <section class="hub-head">
           <div class="head-text"><span class="hello"></span><h1>มาเริ่มฝึกไปด้วยกัน</h1>
-            <p>เลือกเกมที่อยากลอง ดูท่าสาธิต แล้วเริ่มฝึกตามจังหวะของคุณ</p></div>
+            <p>เลือกการฝึกที่อยากลอง ดูท่าสาธิต แล้วเริ่มฝึกตามจังหวะของคุณ</p></div>
           <div class="head-stats">
             <div class="goal" role="img"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="prg" cx="32" cy="32" r="26" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${RING.toFixed(1)}"/></svg>
               <div class="goal-t"><b></b><small>วันนี้</small></div></div>
@@ -50,11 +52,13 @@ export class Hub {
     this.root.querySelector('.sensor-pill').addEventListener('click', () => this.onSensors?.());
     this.settings();
     const list = this.root.querySelector('.game-list');
+    this.activities.forEach((a, i) => list.append(this.activityCard(a, i)));
+    const offset = this.activities.length;
     this.games.forEach((spec, i) => {
       const card = document.createElement('article');
       card.className = 'game';
       card.dataset.id = spec.id;
-      card.style.cssText = tones(HUES[spec.id] || [176, 60]) + `;--i:${i}`;
+      card.style.cssText = tones(HUES[spec.id] || [176, 60]) + `;--i:${i + offset}`;
       const kit = spec.kit === 'plate' ? 'แผ่นวัดแรง' : 'เซนเซอร์ IMU';
       card.innerHTML = `
         <div class="g-icon"><span class="g-num">${String(i + 1).padStart(2, '0')}</span>${GAME_ART[spec.id] || ''}</div>
@@ -76,6 +80,23 @@ export class Hub {
     this.root.classList.add('first');
     this.scope.timeout(() => this.root.classList.remove('first'), 1200);
     this.refresh();
+  }
+
+  // a host activity (not a game): same card look, no levels, opens through the host
+  activityCard(a, i) {
+    const card = document.createElement('article');
+    card.className = 'game activity';
+    card.dataset.id = a.id;
+    card.style.cssText = tones(a.hue || [148, 48]) + `;--i:${i}`;
+    const chips = (a.chips || []).map((c) => `<span class="chip">${c}</span>`).join('');
+    card.innerHTML = `
+      <div class="g-icon">${GAME_ART[a.id] || ''}</div>
+      <div class="g-title"><span class="g-action">${a.action || ''}</span><h2>${a.name}</h2></div>
+      <button class="cta g-start">${I.play}${a.cta || 'เริ่ม'}</button>
+      <p class="g-blurb">${a.blurb || ''}</p>
+      <div class="g-chips">${chips}${a.kit ? `<span class="chip kit imu">${I.sensor}${a.kit}</span>` : ''}</div>`;
+    card.querySelector('.g-start').onclick = () => a.onOpen?.();
+    return card;
   }
 
   // settings: game scenes or the plain instrument view, remembered on this device
@@ -136,7 +157,7 @@ export class Hub {
     this.root.querySelector('.goal').setAttribute('aria-label', `วันนี้ฝึกแล้ว ${today} จาก ${DAILY_GOAL} เกม`);
     this.root.querySelector('.goal-t b').textContent = `${Math.min(today, 99)}/${DAILY_GOAL}`;
     this.root.querySelector('.streak b').textContent = String(streak);
-    this.root.querySelectorAll('.game').forEach((card) => {
+    this.root.querySelectorAll('.game:not(.activity)').forEach((card) => {
       card.classList.toggle('last', card.dataset.id === last);
       this.paintCard(card);
     });

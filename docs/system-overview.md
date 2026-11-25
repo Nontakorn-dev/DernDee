@@ -6,7 +6,7 @@
 
 DernDee เป็นระบบฟื้นฟูผู้ป่วยหลอดเลือดสมองที่บ้าน มี 2 กิจกรรมฝึกสำหรับผู้ป่วย
 
-1. **StepD Muscle Games** (`/exercise`) — เกมฝึกกล้ามเนื้อ 9 ท่าที่นักกายภาพออกแบบ
+1. **StepD Muscle Games** — เกมฝึกกล้ามเนื้อ 9 ท่าที่นักกายภาพออกแบบ
 2. **Free Walk** (`/walk-session`) — เดินฝึกบนทางเดิน พร้อมวิเคราะห์การเดินและโค้ช AI
 
 ทั้งสองใช้เซนเซอร์ตัวเดียวกันคือ **StepD IMU node (Seeed XIAO MG24 Sense)** ผ่าน Web Bluetooth
@@ -53,7 +53,7 @@ DernDee_Robustness/
 
 ### 3.2 StepD Muscle Games
 
-1. `/exercise` mount เกมใน shadow root และส่ง sensor hub ของแอปให้
+1. `/therapy` คือหน้าเลือกการฝึก: mount เมนูเกมใน shadow root พร้อมการ์ด Free Walk และส่ง sensor hub ของแอปให้
 2. เปิดเกม → ขอ stream 52 Hz พร้อมจับท่าตั้งต้น 2 วินาที; ปิดเกม → คืน stream
 3. ทุก set ที่เล่นด้วยเซนเซอร์บันทึกเป็น `sessions` แถวเดียว (`session_type = 'muscle_game'`, details schema `stepd.exercise.v1`)
 

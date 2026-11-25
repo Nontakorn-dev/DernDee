@@ -13,8 +13,7 @@ apps/patient/src/
 ├── main.jsx                      routes ของผู้ป่วย
 └── components/
     ├── DeviceConnection.jsx      pair เซนเซอร์ + เลือกตำแหน่งที่ติด
-    ├── TherapySelect.jsx         StepD Muscle Games / Free Walk
-    ├── gamification/             host ของเกม (/exercise)
+    ├── gamification/             หน้าเลือกการฝึก /therapy (เกม StepD + การ์ด Free Walk)
     └── walk/                     Free Walk (/walk-session)
 apps/clinic/src/                  dashboard, patient detail, session review, chat
 shared/

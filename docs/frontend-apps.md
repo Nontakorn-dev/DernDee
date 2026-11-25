@@ -52,9 +52,8 @@ entry file คือ `apps/patient/src/main.jsx`
 | `/home` | `Home.jsx` | patient dashboard |
 | `/profile` | `Profile.jsx` | profile และ patient ID (ส่วนสูงใช้ประมาณความยาวหน้าแข้งใน Free Walk) |
 | `/settings` | `Settings.jsx` | theme, language, step goal, privacy, export, ลบบัญชี |
-| `/therapy` | `TherapySelect.jsx` | เลือก StepD Muscle Games หรือ Free Walk |
 | `/device-connection` | `DeviceConnection.jsx` | pair เซนเซอร์ MG24 และเลือกตำแหน่งที่ติด |
-| `/exercise` | `gamification/GamificationPage.jsx` | StepD Muscle Games |
+| `/therapy` | `gamification/GamificationPage.jsx` | หน้าเลือกการฝึก: การ์ด Free Walk + เกม StepD 9 ท่า (`/exercise` redirect มาที่นี่) |
 | `/walk-session` | `walk/FreeWalkSession.jsx` | Free Walk |
 | `/walk-summary` | `WalkSummary.jsx` | สรุปผลหลังเดิน หรือจากประวัติ |
 | `/history` | `History.jsx` | ประวัติ sessions |

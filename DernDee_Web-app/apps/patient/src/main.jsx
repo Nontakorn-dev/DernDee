@@ -7,7 +7,6 @@ import ResetPassword from '@patient/components/ResetPassword.jsx'
 import Home from '@patient/components/Home.jsx'
 import Profile from '@patient/components/Profile.jsx'
 import Settings from '@patient/components/Settings.jsx'
-import TherapySelect from '@patient/components/TherapySelect.jsx'
 import DeviceConnection from '@patient/components/DeviceConnection.jsx'
 import ProtectedRoute from '@shared/auth/ProtectedRoute.jsx'
 import { UserAuthContextProvider } from '@shared/context/UserAuthContext.jsx'
@@ -34,13 +33,13 @@ const router = createBrowserRouter([
   protectedPage('/home', <Home />),
   protectedPage('/profile', <Profile />),
   protectedPage('/settings', <Settings />),
-  protectedPage('/therapy', <TherapySelect />),
   protectedPage('/device-connection', <DeviceConnection />),
-  protectedPage('/exercise', <GamificationPage />),
+  protectedPage('/therapy', <GamificationPage />),
   protectedPage('/walk-session', <FreeWalkSession />),
   protectedPage('/walk-summary', <WalkSummary />),
   protectedPage('/telemedicine', <Telemedicine />),
   protectedPage('/history', <History />),
+  { path: '/exercise', element: <Navigate to="/therapy" replace /> },
   { path: '/free-walk', element: <Navigate to="/walk-session" replace /> },
   { path: '*', element: <Navigate to="/home" replace /> },
 ])

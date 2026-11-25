@@ -14,7 +14,7 @@ import gamesList from './games/index.js';
 // opening another game right after closing one can never leave a half-open game behind.
 // `sensors` is the host's sensor hub (shared/sensor/sensorHub.js); the app never disposes it.
 export class GameApp {
-  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList }) {
+  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList, activities = [] }) {
     Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games });
     this.releaseStream = null;
     this.state = 'boot';
@@ -28,7 +28,7 @@ export class GameApp {
     scope.add(sensors.onFrame((f) => this.input.pushDevice(f)));
     this.hud = new Hud(el.querySelector('.hud'), { assetBase, motion });
     this.hub = new Hub(el.querySelector('.hub'), games, {
-      scope, assetBase, onExit, patientName: patient?.name || '',
+      scope, assetBase, onExit, activities, patientName: patient?.name || '',
       onPick: (id, level) => this.request({ type: 'open', id, level }),
       onSensors: () => this.sheet.show(),
     });
