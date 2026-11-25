@@ -11,10 +11,11 @@
 
 ## 1. ขอบเขตของ runtime ปัจจุบัน
 
-- sampling rate ถูก fix ที่ `100 Hz`
+- sampling rate ถูก fix ที่ `100 Hz` (เซนเซอร์ MG24 ส่งที่ 104 Hz ให้ Free Walk; dt จริงมาจาก timestamp ของเซนเซอร์)
+- ข้อมูลเข้าในหน่วย g และ deg/s ผ่าน [walkSample.js](../DernDee_Web-app/shared/gait/walkSample.js) (frame: X ขวา, Y ลงตามหน้าแข้ง, Z ไปข้างหน้า)
 - buffer สำหรับวิเคราะห์เก็บข้อมูลย้อนหลังได้สูงสุด `12 วินาที`
 - `analyze()` จะเริ่มทำงานก็ต่อเมื่อมีข้อมูลอย่างน้อย `3 วินาที`
-- metric ที่ส่งให้ dashboard มาจาก cycle ล่าสุดที่ผ่านเงื่อนไขเท่านั้น
+- metric ที่ส่งออกมาจาก cycle ล่าสุดที่ผ่านเงื่อนไขเท่านั้น
 
 รายละเอียดสำคัญของ implementation ตอนนี้:
 
@@ -27,11 +28,10 @@
 ทุก sample ที่เข้ามาจะผ่าน `GaitProcessor.addSample()` ตามลำดับนี้
 
 1. normalize timestamp ให้เป็นมิลลิวินาที
-2. แปลง gyro ดิบเป็น deg/s ด้วย `raw / 16.4`
-3. แปลง accel ดิบเป็น g ด้วย `raw / 4096`
-4. คำนวณ accelerometer tilt angle ด้วย `atan2(-az, -ay)`
-5. อัปเดต Kalman filter ด้วย gyro แกน x และ accelerometer angle
-6. เก็บค่า `shankAngle` ที่ผ่านการ fuse แล้วลง buffer
+2. ลบ gyro bias จาก calibration ยืนนิ่ง (sample เป็น g และ deg/s อยู่แล้ว)
+3. คำนวณ accelerometer tilt angle ด้วย `atan2(-az, -ay)`
+4. อัปเดต Kalman filter ด้วย gyro แกน x และ accelerometer angle
+5. เก็บค่า `shankAngle` ที่ผ่านการ fuse แล้วลง buffer
 
 ตอน `analyze()` รัน จะสร้าง array หลักดังนี้
 
@@ -253,9 +253,9 @@ vertical velocity ก็ทำแบบเดียวกัน
 - `strideLength = |mean displacement right stance - mean displacement left stance|`
 - `clearance = max(vertical displacement during swing) - stance baseline`
 
-## 7. การ map ค่าไปเป็น metric บน dashboard
+## 7. การ map ค่าไปเป็น metric
 
-หลังได้ผลจาก integrator แล้ว processor จะคำนวณค่าที่ dashboard ใช้จริง
+หลังได้ผลจาก integrator แล้ว processor จะคำนวณค่าที่ Free Walk ใช้จริง
 
 ### 7.1 ค่ากลุ่ม spatial
 
@@ -276,13 +276,11 @@ vertical velocity ก็ทำแบบเดียวกัน
 
 ระบบจะ publish เข้า `latestParams` และ `processedData` เฉพาะ cycle ล่าสุดที่ผ่านการยอมรับเท่านั้น
 
-ดังนั้น dashboard ตอนนี้แสดงผลแบบ last-cycle estimate ไม่ใช่ค่าเฉลี่ยหลายก้าว
+ดังนั้นค่าสดเป็น last-cycle estimate ส่วนสรุปท้าย session มาจาก `GaitSessionAnalyzer` ที่รวมทุก cycle
 
 ถ้า temporal metric ของ cycle ล่าสุดยัง unresolved:
 
-- value field ของ `stancePct` และ `swingPct` จะไม่แสดงเลขหลอกเป็น `0`
-- label ของแถบ temporal จะแสดง `-` แทน
-- bar width จะถูกปล่อยเป็น `0%` เพื่อไม่ทำให้ layout พัง
+- `stancePct` และ `swingPct` เป็น `null` ไม่ใช่เลขหลอก `0`
 
 ## 8. ทำไมบางก้าวยัง overshoot ได้
 

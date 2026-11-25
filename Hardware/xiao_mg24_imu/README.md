@@ -3,7 +3,7 @@
 Firmware for one body-worn StepD sensor: the onboard LSM6DS3TR-C (±8 g, ±2000 dps) streamed over
 BLE with **no silent sample loss** and the lowest practical current. Wire format and delivery rules:
 [`docs/stepd-sensor-protocol.md`](../../docs/stepd-sensor-protocol.md) (the web client is
-`DernDee_Web-app/shared/gamification/sensor/`).
+`DernDee_Web-app/shared/sensor/`).
 
 ## Layout
 

@@ -35,7 +35,7 @@ DernDee_Robustness/
 │   ├── shared/             sensor, gamification, gait, coach, services, auth
 │   ├── api/                Vercel functions ของโค้ช AI
 │   └── tests/              node:test
-├── Hardware/xiao_mg24_imu/ firmware ที่ใช้งานจริง (+ host tests ของ protocol)
+├── Hardware/xiao_mg24_imu/ firmware ของเซนเซอร์ (+ host tests ของ protocol)
 ├── supabase/migrations/    schema และ RLS
 └── docs/                   เอกสารระบบ (เริ่มที่ docs/README.md)
 ```
@@ -91,4 +91,4 @@ apply ตามลำดับชื่อไฟล์ใน `supabase/migration
 - iOS ไม่มี Web Bluetooth: เกมเล่นได้แบบสาธิต (ไม่บันทึก), Free Walk ใช้ไม่ได้
 - แกนของเซนเซอร์บนหน้าแข้งสำหรับ Free Walk ต้องตรวจบนอุปกรณ์จริงก่อนใช้กับผู้ป่วย (`DernDee_Web-app/shared/gait/walkSample.js`)
 - v1 ของ BLE protocol ยังไม่เข้ารหัส/ไม่ bond — เหมาะกับ pilot ถ้าจะใช้จริงตาม PDPA ให้เพิ่ม LE Secure Connections
-- `Hardware/esp32_*` เป็น firmware รุ่นเก่า (ESP32) ที่แอปไม่รองรับแล้ว
+- force plate ยังไม่ได้รวมเข้าระบบ (ไฟล์ออกแบบเก็บไว้นอก repo)

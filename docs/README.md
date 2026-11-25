@@ -14,8 +14,6 @@
 6. `free-walk-ai-coach.md`, `current-gait-detection-and-integration.md` — Free Walk: โค้ช AI และ algorithm วิเคราะห์การเดิน
 7. `supabase-cloud-data-layer.md` — schema, migrations, RLS, environment variables
 
-เอกสารประวัติ (บันทึกตามวันที่ ไม่ได้อัปเดตตามโค้ด): `project-study-2026-09-08.md`, `session-reliability-fixes.md`, `sota-stroke-gait-analysis-prd.md`
-
 ## สรุปสถาปัตย์ปัจจุบัน
 
 - `DernDee_Web-app/` เป็น React + Vite workspace เดียว build เป็น 2 HTML entries คือ patient และ clinic

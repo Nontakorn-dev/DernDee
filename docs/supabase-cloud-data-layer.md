@@ -13,7 +13,7 @@ Supabase เป็น data layer กลางสำหรับ
 - gait metrics ของ `free_walk`
 - doctor-patient assignment
 - doctor review workflow
-- live relay สำหรับ doctor dashboard ผ่าน Realtime Broadcast และ Presence
+- telemedicine chat ระหว่างผู้ป่วยกับแพทย์ (Realtime)
 
 หลักการสำคัญตอนนี้คือ frontend เป็นเจ้าของ session lifecycle และ persistence orchestration เอง ส่วน Supabase เป็น source of record สำหรับข้อมูลย้อนหลังและ access control
 
@@ -94,13 +94,7 @@ client หลักอยู่ที่ `DernDee_Web-app/shared/supabase/client
 
 ## 4. สิ่งที่ไม่ถูกเก็บเป็น row realtime
 
-Supabase tables ไม่ได้เก็บสิ่งต่อไปนี้แบบ 100 Hz
-
-- raw BLE packets
-- Browser BLE `DATA` events ทุก frame
-- doctor live dashboard sample batches
-
-doctor live dashboard ใช้ Supabase Realtime Broadcast เป็น relay ชั่วคราว ไม่ได้ persist เป็น historical rows โดยตรง
+Supabase ไม่ได้เก็บ raw IMU stream จากเซนเซอร์ เก็บเฉพาะสรุปของ session และ `gait_metrics` รายก้าวของ Free Walk
 
 ## 5. Migration set ปัจจุบัน
 
@@ -141,15 +135,15 @@ doctor live dashboard ใช้ Supabase Realtime Broadcast เป็น relay �
 - persist `gait_metrics`
 - เหมาะกับ review และ export เชิง gait รายก้าว
 
-### `high_stepper`
-### `magic_plate`
-### `rhythm_drummer`
+### `muscle_game`
 
 - persist `sessions`
-- persist `sessions.details`
+- persist `sessions.details` (schema `stepd.exercise.v1` — ดู `gamification.md`)
 - ไม่ persist `gait_metrics`
 
-เหตุผลคือ game sessions เน้น summary-level review มากกว่าข้อมูลรายก้าว และลดปริมาณ writes ลงชัดเจน
+session ของเกมที่ถอดออกแล้ว (`high_stepper`, `magic_plate`, `rhythm_drummer`, `stepping_stones`) ยังอ่านได้ในประวัติ แต่ไม่มีการสร้างใหม่
+
+ตาราง `trail_quest_daily_progress` (migration `20260901000100`) ไม่ได้ใช้แล้ว
 
 ## 7. Frontend persistence path
 
@@ -157,7 +151,6 @@ doctor live dashboard ใช้ Supabase Realtime Broadcast เป็น relay �
 
 - `DernDee_Web-app/shared/services/sessionService.js`
 - `DernDee_Web-app/shared/services/sessionOutbox.js`
-- `DernDee_Web-app/shared/hooks/usePersistedGatewaySession.js`
 - `DernDee_Web-app/shared/hooks/useOfflineSessionSync.js`
 
 flow ปัจจุบัน
@@ -172,12 +165,10 @@ flow ปัจจุบัน
 นอกจาก query และ insert ปกติ ระบบยังใช้ Supabase Realtime สำหรับ
 
 - Auth session handling ผ่าน Supabase JS client
-- doctor live dashboard ผ่าน Broadcast และ Presence channels ใน `liveGaitBroadcast.js`
+- telemedicine chat (`chatService.js`) และการแจ้งเตือน session ใหม่ฝั่งแพทย์ (`createDoctorRealtimeSubscription` ใน `sessionService.js`)
 
 หมายเหตุ
 
-- realtime messages จาก doctor live dashboard นับใน Realtime quota ของ Supabase
-- doctor live stream ไม่ได้ใช้ Postgres Changes subscription เป็นหลัก
 
 ## 9. RLS model ระดับสูง
 
@@ -189,12 +180,12 @@ flow ปัจจุบัน
 
 ## 10. Deployment checklist
 
-1. apply migrations ใน `supabase/migrations/` ให้ครบถึง `20260504000200`
+1. apply migrations ใน `supabase/migrations/` ตามลำดับชื่อไฟล์ให้ครบ
 2. ตั้งค่า `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
 3. ตั้ง auth redirect URLs ให้ตรงกับ origin ที่ deploy จริง
 4. promote doctor users โดย update `profiles.role = 'doctor'`
 5. สร้าง `doctor_patient_assignments` สำหรับคู่ที่ต้องใช้งาน clinic app
-6. ทดสอบ patient login, history, doctor dashboard, และ live dashboard บน environment จริง
+6. ทดสอบ patient login, การบันทึก session, history, doctor dashboard และ chat บน environment จริง
 
 ## 11. Operational notes
 
