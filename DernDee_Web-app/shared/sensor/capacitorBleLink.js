@@ -49,24 +49,45 @@ function hexOrViewToUint8Array(value) {
   return new Uint8Array(value || []);
 }
 
-let capInitialized = false;
+let capInitPromise = null;
+
+function withTimeout(promise, ms, message) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== null) clearTimeout(timer);
+  });
+}
 
 async function ensureCapInit() {
   const ble = getCapBle();
   if (!ble) throw new Error('Capacitor BluetoothLe plugin not available');
-  if (!capInitialized) {
-    await ble.initialize({ androidNeverForLocation: true });
-    if (typeof ble.setDisplayStrings === 'function') {
-      await ble.setDisplayStrings({
-        scanning: 'กำลังค้นหาเซนเซอร์ StepD…',
-        cancel: 'ยกเลิก',
-        availableDevices: 'เซนเซอร์ StepD ที่พบ',
-        noDeviceFound: 'ไม่พบเซนเซอร์ กรุณาเปิดสวิตช์เซนเซอร์แล้วลองใหม่',
-      }).catch(() => {});
-    }
-    capInitialized = true;
+  if (!capInitPromise) {
+    capInitPromise = (async () => {
+      try {
+        await withTimeout(
+          ble.initialize({ androidNeverForLocation: true }),
+          8000,
+          'เปิดระบบบลูทูธไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Bluetooth ในการตั้งค่า iPhone/iPad แล้วลองใหม่',
+        );
+        if (typeof ble.setDisplayStrings === 'function') {
+          await ble.setDisplayStrings({
+            scanning: 'กำลังค้นหาเซนเซอร์ StepD…',
+            cancel: 'ยกเลิก',
+            availableDevices: 'เซนเซอร์ StepD ที่พบ',
+            noDeviceFound: 'ไม่พบเซนเซอร์ กรุณาเปิดสวิตช์เซนเซอร์แล้วลองใหม่',
+          }).catch(() => {});
+        }
+        return ble;
+      } catch (err) {
+        capInitPromise = null;
+        throw err;
+      }
+    })();
   }
-  return ble;
+  return capInitPromise;
 }
 
 export async function requestCapacitorSensor() {
@@ -75,12 +96,13 @@ export async function requestCapacitorSensor() {
   if (typeof ble.isEnabled === 'function') {
     const res = await ble.isEnabled().catch(() => ({ value: true }));
     if (res && res.value === false) {
-      throw new Error('กรุณาเปิดบลูทูธบน iPad / มือถือก่อนเพิ่มเซนเซอร์');
+      throw new Error('กรุณาเปิดบลูทูธบน iPad / iPhone ก่อนเพิ่มเซนเซอร์');
     }
   }
   const device = await ble.requestDevice({
     services: [SERVICE_UUID],
     optionalServices: [BATTERY_SERVICE_UUID],
+    displayMode: 'list',
   });
   return {
     id: device.deviceId,
@@ -95,11 +117,11 @@ export async function requestCapacitorSensor() {
  */
 export async function knownCapacitorSensors(savedDeviceIds = []) {
   const ble = getCapBle();
-  if (!ble) return [];
+  if (!ble || savedDeviceIds.length === 0) return [];
   try {
     await ensureCapInit();
     const seen = new Map();
-    if (savedDeviceIds.length > 0 && typeof ble.getDevices === 'function') {
+    if (typeof ble.getDevices === 'function') {
       const res = await ble.getDevices({ deviceIds: savedDeviceIds }).catch(() => ({ devices: [] }));
       for (const d of res?.devices || []) {
         if (d?.deviceId) seen.set(d.deviceId, { id: d.deviceId, name: d.name || 'StepD', isCapacitor: true });

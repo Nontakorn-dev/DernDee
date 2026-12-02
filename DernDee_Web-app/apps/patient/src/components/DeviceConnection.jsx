@@ -127,8 +127,10 @@ const DeviceConnection = () => {
         try {
             await hub.pair();
         } catch (pairError) {
-            // closing the browser's chooser is not an error
-            if (pairError?.name !== 'NotFoundError') setError(pairError?.message || 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง');
+            // closing the browser or iOS sheet chooser is not an error
+            const msg = String(pairError?.message || '');
+            const cancelled = pairError?.name === 'NotFoundError' || /cancel/i.test(msg);
+            if (!cancelled) setError(msg || 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง');
         } finally {
             setPairing(false);
         }

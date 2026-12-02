@@ -126,8 +126,11 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     });
   }
 
-  // On native iOS/iPadOS Capacitor, recover immediately when the user turns Bluetooth back on.
-  if (isCapacitorBleAvailable()) {
+  // Lazy-start CoreBluetooth power-state watcher once BLE is actually initialized (avoids early init race on iOS).
+  let capWatcherStarted = false;
+  function ensureCapWatcher() {
+    if (capWatcherStarted || !isCapacitorBleAvailable()) return;
+    capWatcherStarted = true;
     watchCapacitorBluetoothEnabled((enabled) => {
       if (!enabled) return;
       for (const n of nodes.values()) {
@@ -136,7 +139,7 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
           n.link.connect();
         }
       }
-    }).then((unwatch) => hubScope.add(unwatch)).catch(() => {});
+    }).then((unwatch) => hubScope.add(unwatch)).catch(() => { capWatcherStarted = false; });
   }
 
   function frame(t = now()) {
@@ -300,7 +303,9 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     async pair() {
       await ensureRustCore();
       if (isCapacitorBleAvailable()) {
-        return add(await requestCapacitorSensor());
+        const device = await requestCapacitorSensor();
+        ensureCapWatcher();
+        return add(device);
       }
       const ok = bleSupport();
       if (!ok.ok) throw new Error(ok.reason);
@@ -330,7 +335,10 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
         boxBridge.connect(savedBoxUrl);
       }
       if (isCapacitorBleAvailable()) {
-        const capList = await knownCapacitorSensors(Object.keys(roles));
+        const savedIds = Object.keys(roles);
+        if (savedIds.length === 0) return 0;
+        const capList = await knownCapacitorSensors(savedIds);
+        if (capList.length > 0) ensureCapWatcher();
         for (const device of capList) add(device);
         return capList.length;
       }
