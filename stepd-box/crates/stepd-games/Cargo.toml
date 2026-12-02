@@ -1,0 +1,12 @@
+[package]
+name = "stepd-games"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+stepd-ai = { workspace = true }
+stepd-core = { workspace = true }
+stepd-gait = { workspace = true }

@@ -1,0 +1,32 @@
+[Unit]
+Description=StepD Box Fullscreen HDMI Chromium Kiosk
+After=stepd-box.service multi-user.target sound.target
+Wants=stepd-box.service
+
+[Service]
+Type=simple
+User=stepd
+Group=stepd
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+
+Environment=XDG_RUNTIME_DIR=/run/user/stepd-kiosk
+Environment=WLR_LIBINPUT_NO_DEVICES=1
+Environment=STEPD_URL=http://127.0.0.1:8080
+
+ExecStartPre=/bin/mkdir -p /run/user/stepd-kiosk
+ExecStartPre=/bin/chown stepd:stepd /run/user/stepd-kiosk
+ExecStartPre=/bin/chmod 0700 /run/user/stepd-kiosk
+ExecStart=/opt/stepd-box/scripts/start-kiosk.sh
+
+Restart=always
+RestartSec=3
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=graphical.target multi-user.target

@@ -1,0 +1,29 @@
+# Reproducible multi-stage ARM64 build for StepD Box
+# Target: Raspberry Pi 5 (Raspberry Pi OS Lite 64-bit / Debian Bookworm) & Orange Pi (Armbian ARM64)
+# Build via: docker buildx build --platform linux/arm64 -f deploy/Dockerfile.arm64 --output type=local,dest=./dist/arm64-stage .
+
+FROM --platform=linux/arm64 node:22-bookworm-slim AS frontend-builder
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM --platform=linux/arm64 rust:1-bookworm AS rust-builder
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config \
+    libdbus-1-dev \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY crates/ ./crates/
+COPY models/ ./models/
+
+RUN cargo build --release --locked --bin stepd-box
+
+FROM scratch AS export-stage
+COPY --from=rust-builder /build/target/release/stepd-box /bin/stepd-box
+COPY --from=frontend-builder /build/frontend/dist /frontend/dist
+COPY models/ /models/

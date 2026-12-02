@@ -1,0 +1,44 @@
+[Unit]
+Description=StepD Box Standalone Offline Rehabilitation Daemon
+Documentation=file:///opt/stepd-box/docs/DEPLOYMENT_AND_VERIFICATION.md
+After=bluetooth.target sound.target local-fs.target
+Wants=bluetooth.target
+
+[Service]
+Type=notify
+User=stepd
+Group=stepd
+WorkingDirectory=/opt/stepd-box
+Environment=STEPD_HOST=127.0.0.1
+Environment=STEPD_PORT=8080
+Environment=STEPD_DATA_DIR=/var/lib/stepd-box
+Environment=STEPD_ASSETS_DIR=/opt/stepd-box/assets
+Environment=STEPD_FRONTEND_DIR=/opt/stepd-box/frontend/dist
+Environment=STEPD_MODELS_DIR=/opt/stepd-box/models
+Environment=STEPD_TRANSPORT=ble
+Environment=STEPD_JSON_LOGS=true
+Environment=RUST_LOG=info,btleplug=warn
+
+ExecStart=/opt/stepd-box/bin/stepd-box
+
+# Production crash recovery & watchdog
+Restart=always
+RestartSec=2
+StartLimitIntervalSec=0
+WatchdogSec=30
+TimeoutStopSec=15
+
+# BLE capabilities without running as root
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+
+# Low-resource ARM64 guardrails
+MemoryMax=512M
+CPUQuota=180%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/stepd-box
+
+[Install]
+WantedBy=multi-user.target

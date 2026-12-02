@@ -1,0 +1,20 @@
+[package]
+name = "stepd-ble"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["ble-native"]
+ble-native = ["dep:btleplug"]
+
+[dependencies]
+btleplug = { workspace = true, optional = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+stepd-core = { workspace = true }
+stepd-imu = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

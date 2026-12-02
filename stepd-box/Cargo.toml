@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/stepd-core",
+    "crates/stepd-imu",
+    "crates/stepd-gait",
+    "crates/stepd-ai",
+    "crates/stepd-ble",
+    "crates/stepd-games",
+    "crates/stepd-storage",
+    "crates/stepd-server",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "Proprietary"
+
+[workspace.dependencies]
+anyhow = "1.0"
+axum = { version = "0.7", features = ["ws", "macros"] }
+btleplug = "0.11"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+futures = "0.3"
+rusqlite = { version = "0.32", features = ["bundled", "serde_json"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "trace", "compression-gzip"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+uuid = { version = "1.10", features = ["v4", "v5", "serde"] }
+
+stepd-core = { path = "crates/stepd-core" }
+stepd-imu = { path = "crates/stepd-imu" }
+stepd-gait = { path = "crates/stepd-gait" }
+stepd-ai = { path = "crates/stepd-ai" }
+stepd-ble = { path = "crates/stepd-ble" }
+stepd-games = { path = "crates/stepd-games" }
+stepd-storage = { path = "crates/stepd-storage" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

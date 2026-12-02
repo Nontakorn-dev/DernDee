@@ -1,0 +1,51 @@
+{
+  "model_id": "stepd-gait-risk-v1",
+  "version": "1.0.0",
+  "description": "Offline clinical gait risk & coaching inference model for post-stroke and senior rehabilitation",
+  "bias": -1.35,
+  "features": {
+    "low_clearance_deficit": {
+      "target_m": 0.035,
+      "scale_m": 0.025,
+      "weight": 1.65
+    },
+    "short_step_deficit": {
+      "target_m": 0.45,
+      "scale_m": 0.20,
+      "weight": 1.25
+    },
+    "slow_cadence_deficit": {
+      "target_spm": 80.0,
+      "scale_spm": 25.0,
+      "weight": 1.05
+    },
+    "slow_speed_deficit": {
+      "target_mps": 0.70,
+      "scale_mps": 0.30,
+      "weight": 1.15
+    },
+    "asymmetry_deficit": {
+      "target_pct": 90.0,
+      "scale_pct": 18.0,
+      "weight": 1.30
+    },
+    "variability_excess": {
+      "target_cv_pct": 8.0,
+      "scale_cv_pct": 10.0,
+      "weight": 0.90
+    }
+  },
+  "risk_bands": {
+    "low_max": 0.35,
+    "moderate_max": 0.65
+  },
+  "clinical_thresholds": {
+    "min_clearance_m": 0.022,
+    "min_step_length_m": 0.35,
+    "walkway_min_step_length_m": 0.40,
+    "min_cadence_spm": 65.0,
+    "walkway_min_cadence_spm": 70.0,
+    "walkway_min_speed_mps": 0.50,
+    "min_symmetry_pct": 85.0
+  }
+}
