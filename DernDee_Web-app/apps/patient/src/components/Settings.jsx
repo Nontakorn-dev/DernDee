@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Moon, Sun, Globe, Bell, Shield, Info, Trash2, Download, Target, User } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Globe, Bell, Shield, Info, Trash2, Download, Target, User, Wifi, ChevronDown } from 'lucide-react';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
 import { deleteOwnAccount, updateUserPreferences } from '@shared/services/profileService.js';
 import { fetchPatientHistorySessions } from '@shared/services/sessionService.js';
+import { getSensorHub } from '@shared/sensor/sensorService.js';
+import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
 import {
     applyUserPreferences,
     normalizeUserPreferences,
@@ -19,6 +21,10 @@ const Settings = () => {
     const [deleting, setDeleting] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    const hub = getSensorHub();
+    const sensorSummary = useSensorSummary();
+    const [boxUrl, setBoxUrl] = useState(() => sensorSummary.box?.url || 'stepd-box.local:8080');
+    const [boxExpanded, setBoxExpanded] = useState(false);
 
     useEffect(() => {
         setPreferences(normalizeUserPreferences(profile?.preferences));
@@ -413,6 +419,69 @@ const Settings = () => {
                     <div className="p-4 bg-gray-50 rounded-xl flex items-center justify-between">
                         <span className="text-sm sm:text-base font-semibold text-gray-800">{labels.version}</span>
                         <span className="text-sm text-gray-600">1.0.0</span>
+                    </div>
+
+                    {/* Subtle collapsible StepD Box Wi-Fi bridge inside Settings */}
+                    <div className="mt-3 rounded-xl border border-gray-200 bg-gray-50/70 overflow-hidden">
+                        <button
+                            type="button"
+                            onClick={() => setBoxExpanded((open) => !open)}
+                            className="w-full px-4 py-3 flex items-center justify-between text-left text-xs sm:text-sm font-semibold text-gray-600 hover:bg-gray-100/70 transition-colors"
+                        >
+                            <span className="flex items-center gap-2">
+                                <Wifi className="w-4 h-4 text-gray-500" />
+                                {preferences.language === 'en' ? 'StepD Box (Wi-Fi Bridge)' : 'เชื่อมต่อ StepD Box (ขั้นสูง)'}
+                                {sensorSummary.box?.connected && (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
+                                        {preferences.language === 'en' ? 'Connected' : 'เชื่อมต่อแล้ว'}
+                                    </span>
+                                )}
+                            </span>
+                            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${boxExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                        {boxExpanded && (
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    hub.connectBox(boxUrl);
+                                }}
+                                className="px-4 pb-4 pt-2 border-t border-gray-200/80 space-y-2.5"
+                            >
+                                <p className="text-xs text-gray-500">
+                                    {preferences.language === 'en'
+                                        ? 'Optional: connect to a StepD Box on the same Wi-Fi network.'
+                                        : 'ตัวเลือกเสริม: เชื่อมต่อกล่อง StepD Box ในวง Wi-Fi เดียวกัน'}
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    <input
+                                        type="text"
+                                        value={boxUrl}
+                                        onChange={(e) => setBoxUrl(e.target.value)}
+                                        placeholder="stepd-box.local:8080"
+                                        className="flex-1 min-w-[180px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
+                                    />
+                                    {sensorSummary.box?.connected || sensorSummary.box?.state === 'connecting' || sensorSummary.box?.state === 'reconnecting' ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => hub.disconnectBox()}
+                                            className="rounded-lg bg-gray-200 px-3.5 py-2 text-xs font-bold text-gray-800 hover:bg-gray-300"
+                                        >
+                                            {preferences.language === 'en' ? 'Disconnect' : 'ตัดการเชื่อมต่อ'}
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="submit"
+                                            className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                                        >
+                                            {preferences.language === 'en' ? 'Connect' : 'เชื่อมต่อ'}
+                                        </button>
+                                    )}
+                                </div>
+                                {sensorSummary.box?.error && (
+                                    <p className="text-xs font-semibold text-amber-700">{sensorSummary.box.error}</p>
+                                )}
+                            </form>
+                        )}
                     </div>
                 </div>
             </main>
