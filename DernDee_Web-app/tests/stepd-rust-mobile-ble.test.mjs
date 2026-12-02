@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRustCoreReady, rustCoreStatus } from '../shared/sensor/rustCore.js';
 import { bleSupport, BleLink } from '../shared/sensor/bleLink.js';
-import { CapacitorBleLink, isCapacitorBleAvailable, knownCapacitorSensors } from '../shared/sensor/capacitorBleLink.js';
+import {
+  CapacitorBleLink,
+  isCapacitorBleAvailable,
+  knownCapacitorSensors,
+  startCapacitorScan,
+  stopCapacitorScan,
+} from '../shared/sensor/capacitorBleLink.js';
 import { normalizeBoxWsUrl, StepdBoxBridge } from '../shared/sensor/boxBridge.js';
 import { encodeAck, encodeGetStatus, encodeStart, PROFILE } from '../shared/sensor/protocol.js';
 import { createScope } from '../shared/lib/scope.js';
@@ -168,6 +174,48 @@ test('knownCapacitorSensors deduplicates remembered and connected CoreBluetooth 
     assert.equal(list.length, 2);
     assert.equal(list[0].isCapacitor, true);
     assert.equal(list[1].id, 'uuid-2');
+  } finally {
+    if (prev === undefined) delete globalThis.__STEPD_NATIVE__;
+    else globalThis.__STEPD_NATIVE__ = prev;
+  }
+});
+
+test('startCapacitorScan works with Capacitor Proxy objects without triggering .then hang', async () => {
+  const prev = globalThis.__STEPD_NATIVE__;
+  const calls = [];
+  const discovered = [];
+  let scanCb = null;
+  try {
+    // Mimics @capacitor/core registerPlugin Proxy: ANY property access returns a function!
+    const bleProxy = new Proxy({}, {
+      get(_, prop) {
+        if (prop === 'then') {
+          return () => { throw new Error('Must never access .then on Capacitor Plugin Proxy!'); };
+        }
+        return async (...args) => {
+          calls.push(String(prop));
+          if (prop === 'isEnabled') return { value: true };
+          if (prop === 'addListener') {
+            scanCb = args[1];
+            return { remove: async () => {} };
+          }
+          return undefined;
+        };
+      },
+    });
+    globalThis.__STEPD_NATIVE__ = { platform: 'ios', BluetoothLe: bleProxy };
+
+    await startCapacitorScan({
+      allDevices: true,
+      onDevice: (d) => discovered.push(d),
+    });
+    scanCb?.({ device: { deviceId: 'mg24-1', name: 'StepD-A1B2' }, rssi: -55, uuids: [] });
+    await stopCapacitorScan();
+
+    assert.ok(calls.includes('requestLEScan'));
+    assert.equal(discovered.length, 1);
+    assert.equal(discovered[0].name, 'StepD-A1B2');
+    assert.equal(discovered[0].isStepD, true);
   } finally {
     if (prev === undefined) delete globalThis.__STEPD_NATIVE__;
     else globalThis.__STEPD_NATIVE__ = prev;

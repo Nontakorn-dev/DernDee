@@ -80,19 +80,22 @@ async function ensureCapInit() {
             noDeviceFound: 'ไม่พบเซนเซอร์ กรุณาเปิดสวิตช์เซนเซอร์แล้วลองใหม่',
           }).catch(() => {});
         }
-        return ble;
+        // IMPORTANT: Never return the Capacitor Proxy from an async function (JS Promise resolution
+        // accesses `.then` on returned Proxies, which hangs Capacitor's registerPlugin Proxy!).
+        return true;
       } catch (err) {
         capInitPromise = null;
         throw err;
       }
     })();
   }
-  return capInitPromise;
+  await capInitPromise;
 }
 
 export async function requestCapacitorSensor() {
   await ensureRustCore();
-  const ble = await ensureCapInit();
+  await ensureCapInit();
+  const ble = getCapBle();
   if (typeof ble.isEnabled === 'function') {
     const res = await ble.isEnabled().catch(() => ({ value: true }));
     if (res && res.value === false) {
@@ -120,7 +123,8 @@ let activeScanHandle = null;
 export async function startCapacitorScan({ onDevice, onStatus, allDevices = false } = {}) {
   await ensureRustCore();
   onStatus?.('กำลังเปิดระบบ CoreBluetooth…');
-  const ble = await ensureCapInit();
+  await ensureCapInit();
+  const ble = getCapBle();
 
   if (typeof ble.isEnabled === 'function') {
     const res = await withTimeout(ble.isEnabled(), 5000, 'ตรวจสอบสถานะบลูทูธไม่สำเร็จ').catch(() => ({ value: true }));
@@ -304,7 +308,8 @@ export class CapacitorBleLink {
     this.set('connecting');
     try {
       await ensureRustCore();
-      const ble = await ensureCapInit();
+      await ensureCapInit();
+      const ble = getCapBle();
       await this.connectGate(async () => {
         if (generation !== this.generation || this.closed) return;
         // Register disconnect listener BEFORE connect() so instant disconnects are never missed.
