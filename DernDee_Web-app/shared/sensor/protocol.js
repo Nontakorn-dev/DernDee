@@ -1,7 +1,9 @@
 // StepD sensor protocol v1 — byte layout shared with the XIAO MG24 firmware
-// (Hardware/xiao_mg24_imu/src/stepd_protocol.h). Canonical description: docs/stepd-sensor-protocol.md.
+// (Hardware/xiao_mg24_imu/src/stepd_protocol.h) and StepD Box Rust core (`stepd-imu`).
+// Canonical description: docs/stepd-sensor-protocol.md.
 // Everything is little-endian. Pure functions only: no Web Bluetooth, no timers.
 import { crc16 } from './crc16.js';
+import { rustDecodeData, rustDecodeStatus } from './rustCore.js';
 
 export const SERVICE_UUID = '5d3a0001-7b1e-4c2f-9a53-8e6f2b9c41d0';
 export const DATA_UUID = '5d3a0002-7b1e-4c2f-9a53-8e6f2b9c41d0';
@@ -37,6 +39,14 @@ export const maxSamplesForMtu = (mtu) => Math.max(0, Math.min(MAX_SAMPLES, Math.
 
 const u8 = (view) => (view instanceof Uint8Array ? view : view instanceof DataView ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength) : new Uint8Array(view));
 
+function mapRustError(reason = '') {
+  const s = String(reason).toLowerCase();
+  if (s.includes('crc')) return 'crc';
+  if (s.includes('short')) return 'short';
+  if (s.includes('type')) return 'type';
+  return 'length';
+}
+
 // samples: Int16Array (or array) of n × 6 values ax ay az gx gy gz
 export function encodeDataPacket({ flags = 0, epoch = 0, seq = 0, tMs = 0, samples }) {
   const n = Math.floor(samples.length / 6);
@@ -55,6 +65,19 @@ export function encodeDataPacket({ flags = 0, epoch = 0, seq = 0, tMs = 0, sampl
 // → { ok:true, flags, epoch, n, seq, tMs, samples:Int16Array } or { ok:false, error }
 export function decodeDataPacket(input) {
   const b = u8(input);
+  const r = rustDecodeData(b);
+  if (r) {
+    if (!r.ok) return { ok: false, error: mapRustError(r.reason) };
+    return {
+      ok: true,
+      flags: r.flags,
+      epoch: r.epoch,
+      n: r.n,
+      seq: r.seq,
+      tMs: r.tMs,
+      samples: Int16Array.from(r.samples),
+    };
+  }
   if (b.length < packetBytes(1)) return { ok: false, error: 'short' };
   if (b[0] !== TYPE_DATA) return { ok: false, error: 'type' };
   const n = b[3];
@@ -84,6 +107,27 @@ export function encodeStatus(s) {
 
 export function decodeStatus(input) {
   const b = u8(input);
+  const r = rustDecodeStatus(b);
+  if (r) {
+    if (!r.ok) return { ok: false, error: mapRustError(r.reason) };
+    return {
+      ok: true,
+      state: r.state,
+      epoch: r.epoch,
+      flags: r.flags,
+      bootId: r.bootId,
+      odr: r.odr,
+      profile: r.profile,
+      headSeq: r.headSeq,
+      tailSeq: r.tailSeq,
+      lostSamples: r.lostSamples,
+      batteryMv: r.batteryMv,
+      batteryPct: r.batteryPct,
+      role: r.role,
+      fullScale: r.fs,
+      fw: r.fw,
+    };
+  }
   if (b.length !== STATUS_BYTES) return { ok: false, error: 'length' };
   if (b[0] !== TYPE_STATUS) return { ok: false, error: 'type' };
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);

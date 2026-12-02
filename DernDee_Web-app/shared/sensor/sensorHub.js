@@ -1,16 +1,18 @@
-// All paired StepD sensors: Web Bluetooth links, lossless reassembly, per-segment tilt and the
-// status the UI shows (connected count, lowest battery, losses). One hub serves the whole app
-// (see sensorService.js), so a sensor paired once stays connected across pages.
+// All paired StepD sensors: unified Rust-WASM core (`stepd-core` + `stepd-imu`) with 3 mobile/iPad-grade
+// transports (Hardened Web Bluetooth, Native Capacitor CoreBluetooth/Android BLE, and StepD Box LAN Bridge).
 //
 // Consumers:
-//   hub.stream({ odr, captureNeutral }) → release()   stream while at least one lease is open
+//   hub.stream({ odr, captureNeutral }) → release()   stream while at least one lease is open (acquires Wake Lock)
 //   hub.onFrame(fn)    live per-segment tilt frames { segments: { trunk: { tilt, lean }, … }, t }
 //   hub.onSamples(fn)  every sample exactly once, in order, in physical units (g, deg/s)
 //   hub.onChange(fn)   connection / battery / fault summary changed
-// Everything the hub starts belongs to the scope it is given.
+//   hub.connectBox(url) / hub.disconnectBox()  iPad/iPhone Safari Wi-Fi bridge to StepD Box Rust BLE
 import { BleLink, bleSupport, requestSensor, knownSensors } from './bleLink.js';
+import { CapacitorBleLink, isCapacitorBleAvailable, requestCapacitorSensor } from './capacitorBleLink.js';
+import { StepdBoxBridge } from './boxBridge.js';
 import { Reassembler } from './reassembler.js';
 import { TiltTracker } from './orientation.js';
+import { ensureRustCore, rustCoreStatus } from './rustCore.js';
 import {
   encodeStart, encodeStop, encodeSetRole, encodeIdentify, encodeGetStatus, toPhysical,
   PROFILE, STATUS_FLAG, STATE, DATA_FLAG, odrHz,
@@ -28,6 +30,7 @@ const NEUTRAL_SECONDS = 2;
 const SILENT_POKE_MS = 3000;    // streaming but nothing received: ask for STATUS
 const SILENT_RESET_MS = 8000;   // still nothing: the link is dead even if GATT says connected
 const ROLES_KEY = 'sensor.roles';
+const BOX_URL_KEY = 'box.url';
 const GATE_HOLD_MS = 4000;      // a sensor that is off cannot hold up the others' reconnects longer
 
 // One GATT handshake at a time across all sensors. A handshake that hangs (the sensor is out of
@@ -51,13 +54,62 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
   const roles = store?.getJSON(ROLES_KEY, {}) || {};
   const connectGate = createGate((ms) => hubScope.sleep(ms));
   let odr = null;   // ODR code while streaming, null when stopped
+  let wakeLock = null;
 
   const notify = (set, value) => { for (const fn of set) { try { fn(value); } catch (e) { console.error(e); } } };
   const emit = () => notify(changeListeners, api.summary());
   const saveRoles = () => store?.setJSON(ROLES_KEY, roles);
 
+  const boxBridge = new StepdBoxBridge({
+    scope: hubScope,
+    now,
+    onUpdate: () => emit(),
+    onFrame: () => {
+      if (frameListeners.size) notify(frameListeners, frame());
+    },
+  });
+
+  // Keep mobile & iPad screens awake while streaming so the OS does not throttle BLE/timers mid-exercise.
+  async function syncWakeLock() {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
+    if (leases.size > 0) {
+      if (wakeLock) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener?.('release', () => { wakeLock = null; });
+      } catch {
+        wakeLock = null;
+      }
+    } else if (wakeLock) {
+      try { await wakeLock.release(); } catch { /* already released */ }
+      wakeLock = null;
+    }
+  }
+
+  // Mobile/iPad tab-resume grace: avoid tearing down live BLE links when returning from background.
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    const onForeground = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      const t = now();
+      for (const n of nodes.values()) {
+        if (n.state === 'connected') {
+          n.lastRxAt = t;
+          if (odr) n.link.write(encodeGetStatus());
+        }
+      }
+      if (leases.size > 0) syncWakeLock();
+    };
+    hubScope.listen(document, 'visibilitychange', onForeground);
+    if (typeof window !== 'undefined') {
+      hubScope.listen(window, 'pageshow', onForeground);
+    }
+  }
+
   function frame(t = now()) {
     const segments = {};
+    if (boxBridge.state === 'connected' && t - boxBridge.lastFrameAt < STALE_MS * 2) {
+      Object.assign(segments, boxBridge.segments);
+    }
     for (const n of nodes.values()) {
       if (!n.role || t - n.lastLiveAt >= STALE_MS) continue;
       segments[n.role] = { tilt: n.tilt.tilt, lean: n.tilt.lean(), calibrated: n.tilt.calibrated };
@@ -65,10 +117,6 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     return { segments, t };
   }
 
-  // capture: take a new neutral pose from the next 2 s (a game starts). An automatic restart keeps
-  // the existing neutral: the sensor is still strapped in the same place and the limb may be
-  // anywhere. Only a sensor that never had a neutral captures on restart, and it stays "not live"
-  // (the game waits) until that capture completes.
   function startStream(n, { capture = false } = {}) {
     n.lastStartAt = now();
     n.lastRxAt = now();
@@ -85,13 +133,9 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     }
   }
 
-  // While streaming, a sensor that is connected but no longer streaming gets a new START: it
-  // rebooted (new boot id / idle), or it stopped after the drop grace and we already have its whole
-  // backlog. Rate-limited so a STATUS sent just before our START cannot cause a loop.
   function checkRestart(n, t = now()) {
     const st = n.status;
     if (!odr || n.state !== 'connected' || !st || t - n.lastStartAt < RESTART_MS) return;
-    // a sensor that refused START for a low battery is not restarted: the patient must charge it
     if (st.flags & STATUS_FLAG.LOW_BATT && st.state !== STATE.STREAMING) return;
     if (st.state === STATE.IMU_ERROR) { if (t - n.lastStartAt >= IMU_RETRY_MS) startStream(n); return; }
     const idle = st.state === STATE.IDLE;
@@ -99,7 +143,6 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     if (n.rebooted || idle || drained) startStream(n);
   }
 
-  // GATT can report "connected" while nothing arrives any more (radio stalled, sensor hung).
   function checkSilence(n, t) {
     if (!odr || n.state !== 'connected') return;
     const silent = t - n.lastRxAt;
@@ -116,7 +159,6 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
   function onConnected(n) {
     n.lastRxAt = now();
     n.link.write(encodeGetStatus());
-    // a sensor that missed a rate change while away starts a new stream at the current rate
     if (odr && (n.rx.epoch === null || n.odr !== odr)) startStream(n);
     else n.rx.onConnected();
   }
@@ -135,8 +177,6 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
         const dt = n.lastT == null ? 0 : ((s.tMs - n.lastT) >>> 0) / 1000;
         n.lastT = s.tMs;
         n.tilt.update(toPhysical(s.s), dt);
-        // backlog replayed after a reconnect keeps the tilt filter continuous but is old movement:
-        // it must not drive a game or mark the sensor live
         if (s.flags & DATA_FLAG.BACKLOG || n.settling) return;
         n.lastLiveAt = now();
         if (frameListeners.size) notify(frameListeners, frame());
@@ -159,7 +199,8 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
         if (prev?.state !== st.state || low !== wasLow || st.flags & STATUS_FLAG.RING_OVERFLOW) emit();
       },
     });
-    n.link = new BleLink(device, {
+    const LinkCtor = device.isCapacitor ? CapacitorBleLink : BleLink;
+    n.link = new LinkCtor(device, {
       scope: hubScope,
       connectGate,
       onData: (v) => { n.lastRxAt = now(); n.rx.handleData(v); },
@@ -178,11 +219,11 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     return n;
   }
 
-  // the stream rate is the highest any open lease asked for
   function applyLeases({ capture = false } = {}) {
     const wanted = leases.size ? Math.max(...[...leases].map((l) => l.odr)) : null;
     const changed = wanted !== odr;
     odr = wanted;
+    syncWakeLock();
     for (const n of nodes.values()) {
       if (n.state !== 'connected') continue;
       if (!odr) n.link.write(encodeStop());
@@ -200,8 +241,12 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
   }, TICK_MS);
 
   hubScope.add(() => {
-    // stop streaming (the sensor drops back to slow advertising), then let go of the link
-    for (const n of nodes.values()) n.link.write(encodeStop()).finally(() => n.link.close());
+    if (wakeLock) { wakeLock.release?.().catch(() => {}); wakeLock = null; }
+    for (const n of nodes.values()) {
+      n.link.write(encodeStop()).finally(() => n.link.close());
+      n.tilt.dispose?.();
+      n.rx.dispose?.();
+    }
     nodes.clear();
     changeListeners.clear();
     frameListeners.clear();
@@ -213,25 +258,54 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
 
   const api = {
     support: bleSupport,
+    coreStatus: rustCoreStatus,
     frame,
-    get streaming() { return odr != null; },
+    get streaming() { return odr != null || boxBridge.state === 'connected'; },
     get sampleRateHz() { return odr ? odrHz(odr) : null; },
 
     async pair() {
+      await ensureRustCore();
+      if (isCapacitorBleAvailable()) {
+        return add(await requestCapacitorSensor());
+      }
       const ok = bleSupport();
       if (!ok.ok) throw new Error(ok.reason);
       return add(await requestSensor());
     },
 
-    // reconnect sensors paired on an earlier visit (when the browser allows it)
+    connectBox(url) {
+      const target = url || store?.getJSON(BOX_URL_KEY, 'ws://stepd-box.local:8080/ws');
+      store?.setJSON(BOX_URL_KEY, target);
+      boxBridge.connect(target);
+      return boxBridge.status();
+    },
+
+    disconnectBox() {
+      store?.setJSON(BOX_URL_KEY, null);
+      boxBridge.disconnect();
+    },
+
+    boxStatus() {
+      return boxBridge.status();
+    },
+
     async restore() {
-      if (!bleSupport().ok) return 0;
+      await ensureRustCore();
+      const savedBoxUrl = store?.getJSON(BOX_URL_KEY, null);
+      if (savedBoxUrl && typeof savedBoxUrl === 'string') {
+        boxBridge.connect(savedBoxUrl);
+      }
+      if (!bleSupport().ok || isCapacitorBleAvailable()) return 0;
       const list = await knownSensors();
       for (const device of list) if (roles[device.id]) add(device);
       return list.length;
     },
 
     setRole(id, role) {
+      if (String(id).startsWith('box:')) {
+        boxBridge.setRole(id, role);
+        return;
+      }
       const n = nodes.get(id);
       if (!n) return;
       for (const m of nodes.values()) {
@@ -244,21 +318,27 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       emit();
     },
 
-    identify(id) { nodes.get(id)?.link.write(encodeIdentify(3)); },
+    identify(id) {
+      if (String(id).startsWith('box:')) {
+        boxBridge.identify(id);
+        return;
+      }
+      nodes.get(id)?.link.write(encodeIdentify(3));
+    },
 
     remove(id) {
+      if (String(id).startsWith('box:')) return;
       const n = nodes.get(id);
       if (!n) return;
       n.link.write(encodeStop()).finally(() => n.link.close());
+      n.tilt.dispose?.();
+      n.rx.dispose?.();
       nodes.delete(id);
       delete roles[id];
       saveRoles();
       emit();
     },
 
-    // Stream from every connected sensor (and any that connects later) until release() is called.
-    // captureNeutral: the next 2 s become each sensor's neutral pose (a game starts). Losses are
-    // counted per lease from here.
     stream({ odr: odrCode = ODR_CODE.HZ_52, captureNeutral = false } = {}) {
       const lease = { odr: odrCode };
       leases.add(lease);
@@ -273,12 +353,13 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       };
     },
 
-    // stand / sit still: the next `seconds` become each sensor's neutral pose.
-    // Resolves to one boolean per live sensor ([] when none is streaming); a capture that cannot
-    // finish (the stream stopped) resolves false after a timeout instead of waiting forever.
     captureNeutral(seconds = NEUTRAL_SECONDS) {
       const t = now();
       const live = [...nodes.values()].filter((n) => t - n.lastLiveAt < STALE_MS);
+      if (live.length === 0 && boxBridge.state === 'connected') {
+        boxBridge.send({ type: 'start_calibration' });
+        return Promise.resolve([true]);
+      }
       return Promise.all(live.map((n) => Promise.race([
         new Promise((resolve) => n.tilt.captureNeutral(seconds, resolve)),
         hubScope.sleep(seconds * 1000 + CAPTURE_TIMEOUT_MS).then(() => false),
@@ -286,7 +367,7 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     },
 
     summary(t = now()) {
-      const list = [...nodes.values()].map((n) => {
+      const directList = [...nodes.values()].map((n) => {
         const st = n.status;
         const lowBattery = !!(st && st.flags & STATUS_FLAG.LOW_BATT);
         let fault = null;
@@ -297,9 +378,12 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
           live: t - n.lastLiveAt < STALE_MS, firmware: st?.fw ?? null,
           lost: Math.max(n.lost, st && st.epoch === n.rx.epoch ? st.lostSamples : 0),
           retransmitted: n.rx.stats.retransmitted,
+          reconnects: n.link.reconnects || 0,
+          transport: n.link.transport || 'web-ble',
           lowBattery, settling: n.settling, fault,
         };
       });
+      const list = boxBridge.state === 'connected' ? [...directList, ...boxBridge.nodes] : directList;
       const batteries = list.map((n) => n.battery).filter((b) => b != null);
       let fault = null;
       if (list.some((n) => n.fault === 'battery')) fault = 'battery';
@@ -310,6 +394,8 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
         lowestBattery: batteries.length ? Math.min(...batteries) : null,
         settling: list.some((n) => n.settling),
         fault,
+        core: rustCoreStatus().engine,
+        box: boxBridge.status(),
       };
     },
 

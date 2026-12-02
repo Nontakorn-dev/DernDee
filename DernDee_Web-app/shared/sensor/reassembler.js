@@ -1,13 +1,16 @@
 // Client half of the lossless delivery contract (docs/stepd-sensor-protocol.md §Delivery).
-// Turns DATA / STATUS notifications from one sensor into
-//   onLive(sample)    — immediately, for samples newer than anything seen (drives the game)
-//   onOrdered(sample) — exactly once each, in sequence order (the raw dataset)
-//   onGap(gap)        — once per run of samples the device no longer has
-// and writes ACK / RESEND / RESUME commands through send(bytes). It owns no timers: the host
-// calls tick(now) a few times per second. sample = { epoch, seq, tMs, s:Int16Array(6) }.
+// Powered by the canonical Rust core (`stepd-imu::Mg24Reassembler` via WebAssembly),
+// guaranteeing byte-for-byte parity with StepD Box on Raspberry Pi / macOS.
 import { decodeDataPacket, decodeStatus, encodeAck, encodeResend, encodeResume, odrHz, STATE } from './protocol.js';
+import { getWasmExports, readResultJson, rustRxCallWithBytes } from './rustCore.js';
 
 const NOOP = () => {};
+const toBytes = (view) =>
+  view instanceof Uint8Array
+    ? view
+    : view instanceof DataView
+      ? new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+      : new Uint8Array(view);
 
 export class Reassembler {
   constructor({
@@ -19,34 +22,106 @@ export class Reassembler {
     this.connected = true;
     this.staleEpoch = null;
     this.status = null;
+    this._wasmHandle = 0;
     this.reset();
+    this._initWasm();
+  }
+
+  _initWasm() {
+    const wasm = getWasmExports();
+    if (!wasm) return false;
+    this._wasmHandle = wasm.stepd_rx_create(
+      BigInt(Math.round(this.retryMs)),
+      this.maxRetries >>> 0,
+      BigInt(Math.round(this.ackMs)),
+      BigInt(Math.round(this.stallMs)),
+      this.pendingCap >>> 0,
+    );
+    return true;
+  }
+
+  _dispatchBatch(batch) {
+    if (!batch) return null;
+    this.epoch = batch.epoch;
+    this.next = batch.next;
+    Object.assign(this.stats, batch.stats);
+    if (batch.status) {
+      this.status = {
+        ok: true,
+        state: batch.status.state,
+        epoch: batch.status.epoch,
+        flags: batch.status.flags,
+        bootId: batch.status.bootId,
+        odr: batch.status.odr,
+        profile: batch.status.profile,
+        headSeq: batch.status.headSeq,
+        tailSeq: batch.status.tailSeq,
+        lostSamples: batch.status.lostSamples,
+        batteryMv: batch.status.batteryMv,
+        batteryPct: batch.status.batteryPct,
+        role: batch.status.role,
+        fullScale: batch.status.fs,
+        fw: batch.status.fw,
+      };
+      this.onStatus(this.status);
+    }
+    for (const s of batch.live) {
+      this.onLive({ epoch: s.epoch, seq: s.seq, tMs: s.tMs, flags: s.flags, s: Int16Array.from(s.s) });
+    }
+    for (const s of batch.ordered) {
+      this.onOrdered({ epoch: s.epoch, seq: s.seq, tMs: s.tMs, flags: s.flags, s: Int16Array.from(s.s) });
+    }
+    for (const g of batch.gaps) {
+      this.onGap(g);
+    }
+    for (const cmd of batch.ctrl) {
+      this.send(Uint8Array.from(cmd));
+    }
+    return batch;
   }
 
   reset() {
     this.epoch = null;
-    this.next = 0;          // next sequence number owed to onOrdered
-    this.highest = -1;      // highest sequence number seen (live edge)
+    this.next = 0;
+    this.highest = -1;
     this.pending = new Map();
-    this.head = 0;          // device headSeq from the latest STATUS
-    this.hole = null;       // { from, to, retries, lastAt }
+    this.head = 0;
+    this.hole = null;
     this.lastAckAt = -Infinity;
     this.ackedNext = -1;
     this.lastDataAt = -Infinity;
     this.lastResumeAt = -Infinity;
     this.periodMs = 1000 / 104;
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) wasm.stepd_rx_reset(this._wasmHandle);
   }
 
-  // call right before writing START: anything still tagged with the old epoch is ignored
   beginStream(odrCode) {
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      const len = wasm.stepd_rx_begin_stream(this._wasmHandle, (odrCode || 3) >>> 0);
+      this._dispatchBatch(readResultJson(len));
+      return;
+    }
     this.closeStream('restart');
     this.staleEpoch = this.status ? this.status.epoch : null;
     this.reset();
     if (odrCode) this.periodMs = 1000 / odrHz(odrCode);
   }
 
-  setOdr(code) { this.periodMs = 1000 / odrHz(code); }
+  setOdr(code) {
+    this.periodMs = 1000 / odrHz(code);
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) wasm.stepd_rx_set_odr(this._wasmHandle, code >>> 0);
+  }
 
   handleData(input, t = this.now()) {
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      const batch = rustRxCallWithBytes('stepd_rx_handle_data', this._wasmHandle, toBytes(input), t);
+      this._dispatchBatch(batch);
+      return Boolean(batch?.ok);
+    }
     const p = decodeDataPacket(input);
     if (!p.ok) { this.stats.bad++; return false; }
     if (this.staleEpoch !== null && p.epoch === this.staleEpoch && this.epoch === null) return false;
@@ -56,7 +131,6 @@ export class Reassembler {
       this.reset();
       this.epoch = p.epoch;
       this.staleEpoch = null;
-      // a new stream starts at 0; joining late simply reports what the device no longer has
       this.next = 0;
     }
     if (p.flags & 0x01) this.stats.retransmitted += p.n;
@@ -75,6 +149,12 @@ export class Reassembler {
   }
 
   handleStatus(input, t = this.now()) {
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      const batch = rustRxCallWithBytes('stepd_rx_handle_status', this._wasmHandle, toBytes(input), t);
+      this._dispatchBatch(batch);
+      return batch?.ok ? this.status : null;
+    }
     const st = decodeStatus(input);
     if (!st.ok) { this.stats.bad++; return null; }
     const prev = this.status;
@@ -82,7 +162,6 @@ export class Reassembler {
     this.setOdr(st.odr);
     this.onStatus(st);
     if (prev && prev.bootId !== st.bootId && this.epoch !== null) {
-      // the sensor rebooted: whatever it held is gone
       this.closeStream('reboot');
       this.reset();
       return st;
@@ -90,7 +169,6 @@ export class Reassembler {
     if (this.epoch === null) {
       if (st.epoch === this.staleEpoch) return st;
       if (st.state === STATE.STREAMING || st.state === STATE.STOPPED_WITH_DATA) {
-        // we know the stream exists but have seen no data yet (e.g. reconnect after a reload)
         this.epoch = st.epoch;
         this.staleEpoch = null;
         this.next = 0;
@@ -109,16 +187,31 @@ export class Reassembler {
     return st;
   }
 
-  // a link came (back) up: ask the device to continue right after the last in-order sample
   onConnected(t = this.now()) {
     this.connected = true;
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      const len = wasm.stepd_rx_on_connected(this._wasmHandle, t);
+      this._dispatchBatch(readResultJson(len));
+      return;
+    }
     if (this.epoch !== null) this.resume(t);
     if (this.hole) { this.hole.retries = 0; this.hole.lastAt = -Infinity; }
   }
 
-  onDisconnected() { this.connected = false; }
+  onDisconnected() {
+    this.connected = false;
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) wasm.stepd_rx_on_disconnected(this._wasmHandle);
+  }
 
   tick(t = this.now()) {
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      const len = wasm.stepd_rx_tick(this._wasmHandle, t);
+      this._dispatchBatch(readResultJson(len));
+      return;
+    }
     if (!this.connected || this.epoch === null) return;
     this.checkHole(t);
     this.checkStall(t);
@@ -129,7 +222,15 @@ export class Reassembler {
     }
   }
 
-  // ---- internals ----
+  dispose() {
+    const wasm = getWasmExports();
+    if (wasm && this._wasmHandle) {
+      wasm.stepd_rx_destroy(this._wasmHandle);
+      this._wasmHandle = 0;
+    }
+  }
+
+  // ---- JS fallback internals (only used if WASM is unavailable) ----
   resume(t) {
     this.send(encodeResume(this.epoch, this.next));
     this.stats.resumes++;
@@ -160,7 +261,6 @@ export class Reassembler {
     this.onGap({ epoch: this.epoch, fromSeq: from, count, reason });
   }
 
-  // everything below `seq` the device no longer holds: deliver what we have, report the rest
   expireBelow(seq, reason) {
     while (this.next < seq) {
       if (this.pending.has(this.next)) { this.flush(); continue; }
@@ -187,7 +287,6 @@ export class Reassembler {
     const to = this.firstPending();
     if (to <= this.next) { this.flush(); return; }
     if (this.hole && this.next > this.hole.from && this.next < this.hole.to) {
-      // the outstanding RESEND is being served: progress, not a new request
       this.hole.from = this.next;
       this.hole.retries = 0;
       this.hole.lastAt = t;
@@ -201,7 +300,6 @@ export class Reassembler {
     this.send(encodeResend(this.epoch, this.hole.from, this.hole.to - this.hole.from));
   }
 
-  // the device says it has samples we have not seen, but nothing arrives: ask again from `next`
   checkStall(t) {
     if (!this.connected || this.pending.size) return;
     const seen = this.highest + 1;

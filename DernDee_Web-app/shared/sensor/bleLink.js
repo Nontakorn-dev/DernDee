@@ -1,37 +1,104 @@
-// Web Bluetooth link to one StepD sensor (XIAO MG24 Sense).
+// Hardened Web Bluetooth link to one StepD sensor (XIAO MG24 Sense).
 //
-// Stability rules:
-//  - Every GATT operation goes through one serial queue (Chrome rejects overlapping operations)
-//    and has a timeout, so a stalled step can never leave the link stuck on "connecting".
-//  - Each connection attempt gets its own scope: characteristic listeners of a dead link are
-//    removed before the next attempt, and a late result from an old attempt is ignored (generation).
-//  - Connection set-up is serialized across sensors through `connectGate` (parallel GATT connects
-//    are a common cause of GATT error 133 on Android).
-//  - A dropped link reconnects with backoff until close() is called.
-import { SERVICE_UUID, DATA_UUID, CTRL_UUID, STATUS_UUID } from './protocol.js';
+// Mobile & iPad stability rules:
+//  - Every GATT operation runs through a serialized queue with timeout (prevents Chrome/Android GATT 133).
+//  - On Android / iOS WebBLE (Bluefy), adds short settle pacing + bounded retry on startNotifications().
+//  - Idempotent control writes (ACK / GET_STATUS) are coalesced (latest-only) and flushed on disconnect,
+//    preventing post-reconnect write storms and GATT queue backpressure.
+//  - Remembered devices on Android Chrome briefly await watchAdvertisements() before gatt.connect().
+//  - Each connection attempt gets a generation token and child scope so stale listeners never leak.
+//  - Cross-sensor handshakes are serialized via `connectGate`, with jittered backoff on reconnect.
+import { SERVICE_UUID, DATA_UUID, CTRL_UUID, STATUS_UUID, OP } from './protocol.js';
+import { ensureRustCore } from './rustCore.js';
 
-const BACKOFF_MS = [500, 1000, 2000, 4000, 5000];
+const BACKOFF_MS = [500, 1000, 2000, 3500, 5000];
 const OP_TIMEOUT_MS = 10000;
+const WATCH_ADV_TIMEOUT_MS = 1800;
+const NOTIFY_RETRIES = 2;
 const passThrough = (fn) => fn();
 
-export function bleSupport() {
-  if (typeof navigator === 'undefined' || !navigator.bluetooth) {
-    return { ok: false, reason: 'เบราว์เซอร์นี้เชื่อมต่อบลูทูธไม่ได้ ลองใช้ Chrome หรือ Edge บนแท็บเล็ต Android หรือคอมพิวเตอร์ (iPhone/iPad ยังไม่รองรับ)' };
+export function detectBlePlatform() {
+  if (typeof globalThis.Capacitor?.Plugins?.BluetoothLe !== 'undefined') {
+    return 'capacitor';
   }
+  const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+  const isTouchMac =
+    typeof navigator !== 'undefined' &&
+    navigator.platform === 'MacIntel' &&
+    (navigator.maxTouchPoints || 0) > 1;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || isTouchMac;
+  const isAndroid = /Android/i.test(ua);
+  const hasWebBle = typeof navigator !== 'undefined' && Boolean(navigator.bluetooth);
+
   if (typeof window !== 'undefined' && window.isSecureContext === false) {
-    return { ok: false, reason: 'ต้องเปิดผ่าน https จึงจะเชื่อมต่อเซนเซอร์ได้' };
+    return 'insecure';
   }
-  return { ok: true, reason: '' };
+  if (isIOS) {
+    return hasWebBle ? 'ios-webble' : 'ios-safari';
+  }
+  if (isAndroid) {
+    return hasWebBle ? 'android-chrome' : 'android-unsupported';
+  }
+  return hasWebBle ? 'desktop' : 'unsupported';
+}
+
+export function bleSupport() {
+  const platform = detectBlePlatform();
+  if (platform === 'capacitor') {
+    return { ok: true, platform, transport: 'capacitor-ble', reason: '' };
+  }
+  if (platform === 'insecure') {
+    return {
+      ok: false,
+      platform,
+      transport: 'none',
+      reason: 'ต้องเปิดผ่าน https จึงจะเชื่อมต่อเซนเซอร์บลูทูธได้ (หรือเชื่อมต่อผ่าน StepD Box ในวง Wi-Fi เดียวกัน)',
+    };
+  }
+  if (platform === 'ios-safari') {
+    return {
+      ok: false,
+      platform,
+      transport: 'stepd-box',
+      canUseBoxBridge: true,
+      reason:
+        'Safari บน iPhone/iPad ยังไม่รองรับ Web Bluetooth โดยตรง — แนะนำเชื่อมต่อผ่าน StepD Box (Wi-Fi เดียวกัน) หรือเปิดในแอป StepD (Capacitor) / Bluefy เพื่อความเสถียรสูงสุด',
+    };
+  }
+  if (platform === 'android-unsupported' || platform === 'unsupported') {
+    return {
+      ok: false,
+      platform,
+      transport: 'stepd-box',
+      canUseBoxBridge: true,
+      reason:
+        'เบราว์เซอร์นี้ยังไม่รองรับบลูทูธโดยตรง กรุณาใช้ Chrome/Edge บน Android หรือเชื่อมต่อผ่าน StepD Box',
+    };
+  }
+  return { ok: true, platform, transport: 'web-ble', reason: '' };
 }
 
 // the browser's chooser, filtered to StepD sensors (must run inside a user gesture)
-export function requestSensor() {
-  return navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }], optionalServices: ['battery_service'] });
+export async function requestSensor() {
+  await ensureRustCore();
+  return navigator.bluetooth.requestDevice({
+    filters: [{ services: [SERVICE_UUID] }],
+    optionalServices: ['battery_service'],
+  });
 }
 
 // sensors this site was given before (Chrome with persistent permissions); [] when unsupported
 export async function knownSensors() {
-  try { return (await navigator.bluetooth?.getDevices?.()) || []; } catch { return []; }
+  try {
+    return (await navigator.bluetooth?.getDevices?.()) || [];
+  } catch {
+    return [];
+  }
+}
+
+function isMobileWebBle() {
+  const p = detectBlePlatform();
+  return p === 'android-chrome' || p === 'ios-webble';
 }
 
 export class BleLink {
@@ -42,11 +109,17 @@ export class BleLink {
     Object.assign(this, { onData, onStatus, onBattery, onState });
     this.state = 'idle';
     this.attempt = 0;
+    this.reconnects = 0;
+    this.writeFailures = 0;
+    this.lastError = null;
+    this.transport = 'web-ble';
     this.generation = 0;
     this.queue = Promise.resolve();
     this.chars = null;
     this.gattScope = null;
     this.retry = null;
+    this._pendingCoalesced = new Map();
+    this._hasConnectedOnce = false;
     this.scope.listen(device, 'gattserverdisconnected', () => this.lost());
   }
 
@@ -63,6 +136,10 @@ export class BleLink {
   // run one GATT operation after the previous one settles
   op(fn, label) {
     const run = this.queue.then(() => new Promise((resolve, reject) => {
+      if (this.closed) {
+        reject(new Error(`sensor ${label} aborted: link closed`));
+        return;
+      }
       const cancel = this.scope.timeout(() => reject(new Error(`sensor ${label} timed out`)), OP_TIMEOUT_MS);
       Promise.resolve().then(fn).then(
         (value) => { cancel(); resolve(value); },
@@ -71,6 +148,53 @@ export class BleLink {
     }));
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  async _mobileSettle(ms) {
+    if (!isMobileWebBle() || ms <= 0 || this.closed) return;
+    await this.scope.sleep(ms);
+  }
+
+  // Android Chrome often fails gatt.connect() on remembered devices until an advertisement is seen.
+  async _awaitAdvertisementIfSupported() {
+    if (!isMobileWebBle() || typeof this.device.watchAdvertisements !== 'function') return;
+    if (this.device.gatt?.connected) return;
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    try {
+      await Promise.race([
+        new Promise((resolve) => {
+          const onAdv = () => {
+            this.device.removeEventListener?.('advertisementreceived', onAdv);
+            resolve(true);
+          };
+          this.device.addEventListener?.('advertisementreceived', onAdv, { once: true });
+          Promise.resolve(this.device.watchAdvertisements(ac ? { signal: ac.signal } : undefined)).catch(() => resolve(false));
+        }),
+        this.scope.sleep(WATCH_ADV_TIMEOUT_MS),
+      ]);
+    } catch {
+      // Optional optimization; proceed directly to gatt.connect()
+    } finally {
+      ac?.abort();
+    }
+  }
+
+  async _startNotificationsWithRetry(char, label, generation) {
+    const retries = isMobileWebBle() ? NOTIFY_RETRIES : 0;
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      if (generation !== this.generation || this.closed) return;
+      try {
+        await this.op(() => char.startNotifications(), label);
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) {
+          await this.scope.sleep(220 * (attempt + 1));
+        }
+      }
+    }
+    throw lastErr;
   }
 
   async connect() {
@@ -82,27 +206,39 @@ export class BleLink {
     this.gattScope = gattScope;
     this.set('connecting');
     try {
-      const chars = await this.connectGate(() => this.discover());
+      await ensureRustCore();
+      const chars = await this.connectGate(() => this.discover(generation));
       if (generation !== this.generation || gattScope.disposed) return;
       gattScope.listen(chars.data, 'characteristicvaluechanged', (e) => this.onData?.(e.target.value));
       gattScope.listen(chars.status, 'characteristicvaluechanged', (e) => this.onStatus?.(e.target.value));
-      await this.op(() => chars.data.startNotifications(), 'data notify');
-      await this.op(() => chars.status.startNotifications(), 'status notify');
+      await this._mobileSettle(100);
+      await this._startNotificationsWithRetry(chars.data, 'data notify', generation);
+      await this._mobileSettle(80);
+      await this._startNotificationsWithRetry(chars.status, 'status notify', generation);
       await this.subscribeBattery(chars.server, gattScope);
       if (generation !== this.generation || gattScope.disposed) return;
       this.chars = chars;
+      if (this._hasConnectedOnce) this.reconnects++;
+      this._hasConnectedOnce = true;
       this.attempt = 0;
+      this.lastError = null;
       this.set('connected');
     } catch (error) {
       if (this.closed || generation !== this.generation) return;
+      this.lastError = String(error?.message || error);
       if (this.attempt === 0) console.warn(`sensor ${this.name}: connect failed`, error);
       this.dropGatt();
       this.lost();
     }
   }
 
-  async discover() {
+  async discover(generation) {
+    if (this._hasConnectedOnce) {
+      await this._awaitAdvertisementIfSupported();
+    }
+    if (generation !== this.generation || this.closed) throw new Error('connect superseded');
     const server = await this.op(() => this.device.gatt.connect(), 'connect');
+    await this._mobileSettle(120);
     const service = await this.op(() => server.getPrimaryService(SERVICE_UUID), 'service');
     const data = await this.op(() => service.getCharacteristic(DATA_UUID), 'data characteristic');
     const ctrl = await this.op(() => service.getCharacteristic(CTRL_UUID), 'ctrl characteristic');
@@ -126,17 +262,23 @@ export class BleLink {
     try { if (this.device.gatt?.connected) this.device.gatt.disconnect(); } catch { /* already gone */ }
   }
 
-  // GATT went away (or connect failed): forget this connection and retry with backoff
+  // GATT went away (or connect failed): forget this connection and retry with jittered backoff
   lost() {
     if (this.closed) return;
     this.generation++;
+    this._pendingCoalesced.clear();
     this.gattScope?.dispose();
     this.gattScope = null;
     this.chars = null;
     this.set('reconnecting');
-    if (this.retry) return;   // the disconnect event and a failed connect() both land here
-    const wait = BACKOFF_MS[Math.min(this.attempt++, BACKOFF_MS.length - 1)];
-    this.retry = this.scope.timeout(() => { this.retry = null; this.state = 'idle'; this.connect(); }, wait);
+    if (this.retry) return;
+    const base = BACKOFF_MS[Math.min(this.attempt++, BACKOFF_MS.length - 1)];
+    const jitter = isMobileWebBle() ? Math.round(Math.random() * 250) : 0;
+    this.retry = this.scope.timeout(() => {
+      this.retry = null;
+      this.state = 'idle';
+      this.connect();
+    }, base + jitter);
   }
 
   // a link that is "connected" but no longer delivers anything: tear it down and start over
@@ -146,20 +288,55 @@ export class BleLink {
     this.lost();
   }
 
-  // write a CTRL command; resolves false when not connected or the write failed
+  // write a CTRL command; coalesces idempotent ACK / GET_STATUS to prevent mobile GATT backpressure
   async write(bytes) {
     const ctrl = this.chars?.ctrl;
     if (!ctrl || this.state !== 'connected') return false;
+    const opCode = bytes?.[0];
+    const coalesced = opCode === OP.ACK || opCode === OP.GET_STATUS;
+    const writeGen = this.generation;
+
+    if (coalesced) {
+      this._pendingCoalesced.set(opCode, bytes);
+    }
+
     try {
-      await this.op(() => (ctrl.writeValueWithResponse ? ctrl.writeValueWithResponse(bytes) : ctrl.writeValue(bytes)), 'write');
+      await this.op(async () => {
+        if (writeGen !== this.generation || this.state !== 'connected') return;
+        let payload = bytes;
+        if (coalesced) {
+          const latest = this._pendingCoalesced.get(opCode);
+          if (!latest) return;
+          this._pendingCoalesced.delete(opCode);
+          payload = latest;
+        }
+        if (typeof ctrl.writeValueWithResponse === 'function') {
+          try {
+            await ctrl.writeValueWithResponse(payload);
+            return;
+          } catch (err) {
+            // Some iPad WebBLE / Bluefy builds only allow writeValueWithoutResponse or writeValue
+            if (typeof ctrl.writeValueWithoutResponse === 'function') {
+              await ctrl.writeValueWithoutResponse(payload);
+              return;
+            }
+            throw err;
+          }
+        }
+        await ctrl.writeValue(payload);
+      }, 'write');
       return true;
     } catch (error) {
+      if (this.closed) return false;
+      this.writeFailures++;
+      this.lastError = String(error?.message || error);
       console.warn(`sensor ${this.name}: write failed`, error);
       return false;
     }
   }
 
   close() {
+    this._pendingCoalesced.clear();
     this.scope.dispose();
     this.set('closed');
     this.dropGatt();
