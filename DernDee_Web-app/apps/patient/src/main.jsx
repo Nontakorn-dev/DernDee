@@ -11,6 +11,7 @@ import DeviceConnection from '@patient/components/DeviceConnection.jsx'
 import ProtectedRoute from '@shared/auth/ProtectedRoute.jsx'
 import { UserAuthContextProvider } from '@shared/context/UserAuthContext.jsx'
 import { registerDernDeePwa } from '@shared/pwa/registerPwa.js'
+import { initCapacitorRuntime, isNativeCapacitor } from '@patient/native/capacitorRuntime.js'
 import '@shared/index.css'
 
 const FreeWalkSession = lazy(() => import('@patient/components/walk/FreeWalkSession.jsx'))
@@ -44,7 +45,12 @@ const router = createBrowserRouter([
   { path: '*', element: <Navigate to="/home" replace /> },
 ])
 
-registerDernDeePwa()
+initCapacitorRuntime()
+
+// Never register a PWA service worker inside native iOS/iPadOS WKWebView (prevents stale cache issues).
+if (!isNativeCapacitor()) {
+  registerDernDeePwa()
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

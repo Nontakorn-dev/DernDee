@@ -1,0 +1,24 @@
+{
+  "appId": "com.stepd.rehab",
+  "appName": "StepDee",
+  "webDir": "dist",
+  "server": {
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false,
+    "preferredContentMode": "recommended"
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "กำลังค้นหาเซนเซอร์ StepD…",
+        "cancel": "ยกเลิก",
+        "availableDevices": "เซนเซอร์ StepD ที่พบ",
+        "noDeviceFound": "ไม่พบเซนเซอร์ กรุณาเปิดสวิตช์เซนเซอร์แล้วลองใหม่"
+      }
+    }
+  }
+}

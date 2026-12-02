@@ -8,7 +8,13 @@
 //   hub.onChange(fn)   connection / battery / fault summary changed
 //   hub.connectBox(url) / hub.disconnectBox()  iPad/iPhone Safari Wi-Fi bridge to StepD Box Rust BLE
 import { BleLink, bleSupport, requestSensor, knownSensors } from './bleLink.js';
-import { CapacitorBleLink, isCapacitorBleAvailable, requestCapacitorSensor } from './capacitorBleLink.js';
+import {
+  CapacitorBleLink,
+  isCapacitorBleAvailable,
+  requestCapacitorSensor,
+  knownCapacitorSensors,
+  watchCapacitorBluetoothEnabled,
+} from './capacitorBleLink.js';
 import { StepdBoxBridge } from './boxBridge.js';
 import { Reassembler } from './reassembler.js';
 import { TiltTracker } from './orientation.js';
@@ -70,7 +76,16 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
   });
 
   // Keep mobile & iPad screens awake while streaming so the OS does not throttle BLE/timers mid-exercise.
+  // Uses native UIKit `KeepAwake` on iOS/iPadOS Capacitor, falling back to Web Screen Wake Lock.
   async function syncWakeLock() {
+    const nativeKeepAwake = globalThis.__STEPD_NATIVE__?.KeepAwake || globalThis.Capacitor?.Plugins?.KeepAwake;
+    if (nativeKeepAwake) {
+      try {
+        if (leases.size > 0) await nativeKeepAwake.keepAwake();
+        else await nativeKeepAwake.allowSleep();
+      } catch { /* ignore */ }
+      return;
+    }
     if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
     if (leases.size > 0) {
       if (wakeLock) return;
@@ -86,23 +101,42 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     }
   }
 
-  // Mobile/iPad tab-resume grace: avoid tearing down live BLE links when returning from background.
+  // Mobile/iPad foreground recovery: refresh grace timers and poke STATUS instead of tearing down live BLE.
+  const onForeground = () => {
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
+    const t = now();
+    for (const n of nodes.values()) {
+      if (n.state === 'connected') {
+        n.lastRxAt = t;
+        if (odr) n.link.write(encodeGetStatus());
+      } else if (n.state === 'reconnecting') {
+        n.link.connect();
+      }
+    }
+    if (leases.size > 0) syncWakeLock();
+  };
+
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    const onForeground = () => {
-      if (document.visibilityState && document.visibilityState !== 'visible') return;
-      const t = now();
+    hubScope.listen(document, 'visibilitychange', onForeground);
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    hubScope.listen(window, 'pageshow', onForeground);
+    hubScope.listen(window, 'stepd:app-state', (ev) => {
+      if (ev?.detail?.isActive) onForeground();
+    });
+  }
+
+  // On native iOS/iPadOS Capacitor, recover immediately when the user turns Bluetooth back on.
+  if (isCapacitorBleAvailable()) {
+    watchCapacitorBluetoothEnabled((enabled) => {
+      if (!enabled) return;
       for (const n of nodes.values()) {
-        if (n.state === 'connected') {
-          n.lastRxAt = t;
-          if (odr) n.link.write(encodeGetStatus());
+        if (n.state !== 'connected') {
+          n.link.attempt = 0;
+          n.link.connect();
         }
       }
-      if (leases.size > 0) syncWakeLock();
-    };
-    hubScope.listen(document, 'visibilitychange', onForeground);
-    if (typeof window !== 'undefined') {
-      hubScope.listen(window, 'pageshow', onForeground);
-    }
+    }).then((unwatch) => hubScope.add(unwatch)).catch(() => {});
   }
 
   function frame(t = now()) {
@@ -295,7 +329,12 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       if (savedBoxUrl && typeof savedBoxUrl === 'string') {
         boxBridge.connect(savedBoxUrl);
       }
-      if (!bleSupport().ok || isCapacitorBleAvailable()) return 0;
+      if (isCapacitorBleAvailable()) {
+        const capList = await knownCapacitorSensors(Object.keys(roles));
+        for (const device of capList) add(device);
+        return capList.length;
+      }
+      if (!bleSupport().ok) return 0;
       const list = await knownSensors();
       for (const device of list) if (roles[device.id]) add(device);
       return list.length;

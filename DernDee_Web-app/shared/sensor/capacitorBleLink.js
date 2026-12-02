@@ -1,17 +1,32 @@
-// Native iOS / iPadOS (CoreBluetooth) & Android BLE transport via Capacitor (`@capacitor-community/bluetooth-le`).
-// Automatically activates when DernDee_Web-app is wrapped as a native iPad/iPhone/Android app.
-// Delivers maximum BLE stability: high Android connection priority, MTU negotiation, persistent device IDs,
-// serialized GATT queue, and exponential backoff auto-reconnect.
+// Native iOS / iPadOS (CoreBluetooth) & Android BLE transport via `@capacitor-community/bluetooth-le`.
+// Designed for maximum clinical stability on iPhone & iPad:
+//  - Uses Apple CoreBluetooth directly (no Safari Web Bluetooth limits)
+//  - Auto-restores remembered peripherals on app launch via `getDevices(deviceIds)` & `getConnectedDevices`
+//  - Sets Thai display strings for the native BLE chooser
+//  - Serialized GATT queue with timeouts + retry on `startNotifications`
+//  - Cleans up `stopNotifications` and listeners on drop so callbacks never double-fire
+//  - Coalesces rapid ACK / GET_STATUS writes and drops stale writes on disconnect
+//  - Watches Bluetooth power state (`onEnabledChanged`) to recover immediately if BT is toggled on iPad
 import { SERVICE_UUID, DATA_UUID, CTRL_UUID, STATUS_UUID, OP } from './protocol.js';
 import { ensureRustCore } from './rustCore.js';
 
 const BACKOFF_MS = [500, 1000, 2000, 3500, 5000];
+const OP_TIMEOUT_MS = 10000;
+const NOTIFY_RETRIES = 2;
 const BATTERY_SERVICE_UUID = '0000180f-0000-1000-8000-00805f9b34fb';
 const BATTERY_LEVEL_UUID = '00002a19-0000-1000-8000-00805f9b34fb';
 const passThrough = (fn) => fn();
 
 function getCapBle() {
-  return globalThis.Capacitor?.Plugins?.BluetoothLe || null;
+  if (globalThis.__STEPD_NATIVE__?.BluetoothLe) {
+    return globalThis.__STEPD_NATIVE__.BluetoothLe;
+  }
+  const cap = globalThis.Capacitor;
+  if (!cap?.Plugins?.BluetoothLe) return null;
+  if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) {
+    return null;
+  }
+  return cap.Plugins.BluetoothLe;
 }
 
 export function isCapacitorBleAvailable() {
@@ -41,6 +56,14 @@ async function ensureCapInit() {
   if (!ble) throw new Error('Capacitor BluetoothLe plugin not available');
   if (!capInitialized) {
     await ble.initialize({ androidNeverForLocation: true });
+    if (typeof ble.setDisplayStrings === 'function') {
+      await ble.setDisplayStrings({
+        scanning: 'กำลังค้นหาเซนเซอร์ StepD…',
+        cancel: 'ยกเลิก',
+        availableDevices: 'เซนเซอร์ StepD ที่พบ',
+        noDeviceFound: 'ไม่พบเซนเซอร์ กรุณาเปิดสวิตช์เซนเซอร์แล้วลองใหม่',
+      }).catch(() => {});
+    }
     capInitialized = true;
   }
   return ble;
@@ -49,6 +72,12 @@ async function ensureCapInit() {
 export async function requestCapacitorSensor() {
   await ensureRustCore();
   const ble = await ensureCapInit();
+  if (typeof ble.isEnabled === 'function') {
+    const res = await ble.isEnabled().catch(() => ({ value: true }));
+    if (res && res.value === false) {
+      throw new Error('กรุณาเปิดบลูทูธบน iPad / มือถือก่อนเพิ่มเซนเซอร์');
+    }
+  }
   const device = await ble.requestDevice({
     services: [SERVICE_UUID],
     optionalServices: [BATTERY_SERVICE_UUID],
@@ -58,6 +87,54 @@ export async function requestCapacitorSensor() {
     name: device.name || 'StepD',
     isCapacitor: true,
   };
+}
+
+/**
+ * Retrieves previously paired StepD MG24 sensors on iOS/iPadOS via CoreBluetooth
+ * `retrievePeripherals(withIdentifiers:)` and currently connected peripherals.
+ */
+export async function knownCapacitorSensors(savedDeviceIds = []) {
+  const ble = getCapBle();
+  if (!ble) return [];
+  try {
+    await ensureCapInit();
+    const seen = new Map();
+    if (savedDeviceIds.length > 0 && typeof ble.getDevices === 'function') {
+      const res = await ble.getDevices({ deviceIds: savedDeviceIds }).catch(() => ({ devices: [] }));
+      for (const d of res?.devices || []) {
+        if (d?.deviceId) seen.set(d.deviceId, { id: d.deviceId, name: d.name || 'StepD', isCapacitor: true });
+      }
+    }
+    if (typeof ble.getConnectedDevices === 'function') {
+      const res = await ble.getConnectedDevices({ services: [SERVICE_UUID] }).catch(() => ({ devices: [] }));
+      for (const d of res?.devices || []) {
+        if (d?.deviceId) seen.set(d.deviceId, { id: d.deviceId, name: d.name || 'StepD', isCapacitor: true });
+      }
+    }
+    return [...seen.values()];
+  } catch {
+    return [];
+  }
+}
+
+export async function watchCapacitorBluetoothEnabled(onChange) {
+  const ble = getCapBle();
+  if (!ble || typeof ble.addListener !== 'function' || typeof ble.startEnabledNotifications !== 'function') {
+    return () => {};
+  }
+  try {
+    await ensureCapInit();
+    const handle = await ble.addListener('onEnabledChanged', (res) => {
+      onChange?.(Boolean(res?.value));
+    });
+    await ble.startEnabledNotifications().catch(() => {});
+    return () => {
+      try { handle?.remove?.(); } catch { /* ignore */ }
+      ble.stopEnabledNotifications?.().catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 export class CapacitorBleLink {
@@ -79,6 +156,7 @@ export class CapacitorBleLink {
     this._hasConnectedOnce = false;
     this._pendingCoalesced = new Map();
     this._notifyHandles = [];
+    this._subscribed = false;
   }
 
   get name() { return this.device.name || 'StepD'; }
@@ -91,10 +169,40 @@ export class CapacitorBleLink {
     this.onState?.(state);
   }
 
-  op(fn) {
-    const run = this.queue.then(() => fn());
+  op(fn, label = 'gatt') {
+    const run = this.queue.then(() => new Promise((resolve, reject) => {
+      if (this.closed) {
+        reject(new Error(`sensor ${label} aborted: link closed`));
+        return;
+      }
+      const cancel = this.scope.timeout(() => reject(new Error(`sensor ${label} timed out`)), OP_TIMEOUT_MS);
+      Promise.resolve().then(fn).then(
+        (value) => { cancel(); resolve(value); },
+        (error) => { cancel(); reject(error); },
+      );
+    }));
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  async _startNotifyWithRetry(ble, characteristic, label, generation) {
+    let lastErr = null;
+    for (let attempt = 0; attempt <= NOTIFY_RETRIES; attempt++) {
+      if (generation !== this.generation || this.closed) return;
+      try {
+        await this.op(
+          () => ble.startNotifications({ deviceId: this.deviceId, service: SERVICE_UUID, characteristic }),
+          label,
+        );
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < NOTIFY_RETRIES) {
+          await this.scope.sleep(200 * (attempt + 1));
+        }
+      }
+    }
+    throw lastErr;
   }
 
   async connect() {
@@ -107,34 +215,39 @@ export class CapacitorBleLink {
       await ensureRustCore();
       const ble = await ensureCapInit();
       await this.connectGate(async () => {
-        await this.op(() => ble.connect({ deviceId: this.deviceId, timeout: 10000 }));
-        // Request high connection priority on Android for rock-solid 104 Hz MG24 streaming
+        if (generation !== this.generation || this.closed) return;
+        // Register disconnect listener BEFORE connect() so instant disconnects are never missed.
+        if (typeof ble.addListener === 'function') {
+          const hDisc = await ble.addListener(`disconnected|${this.deviceId}`, () => {
+            if (generation === this.generation) this.lost();
+          });
+          this._notifyHandles.push(hDisc);
+        }
+        await this.op(() => ble.connect({ deviceId: this.deviceId, timeout: OP_TIMEOUT_MS }), 'connect');
+        // Android high connection priority (ignored cleanly on iOS CoreBluetooth)
         if (typeof ble.requestConnectionPriority === 'function') {
           await ble.requestConnectionPriority({ deviceId: this.deviceId, connectionPriority: 1 }).catch(() => {});
         }
-        // Discover services & request MTU >= 247 where supported
         if (typeof ble.getServices === 'function') {
-          await ble.getServices({ deviceId: this.deviceId }).catch(() => {});
+          await this.op(() => ble.getServices({ deviceId: this.deviceId }), 'services').catch(() => {});
         }
       });
       if (generation !== this.generation || this.closed) return;
 
-      // Subscribe disconnect listener
       if (typeof ble.addListener === 'function') {
-        const h = await ble.addListener(`disconnected|${this.deviceId}`, () => this.lost());
-        this._notifyHandles.push(h);
         const hData = await ble.addListener(`notification|${this.deviceId}|${SERVICE_UUID}|${DATA_UUID}`, (ev) => {
-          this.onData?.(hexOrViewToUint8Array(ev.value));
+          if (generation === this.generation) this.onData?.(hexOrViewToUint8Array(ev?.value));
         });
         this._notifyHandles.push(hData);
         const hStatus = await ble.addListener(`notification|${this.deviceId}|${SERVICE_UUID}|${STATUS_UUID}`, (ev) => {
-          this.onStatus?.(hexOrViewToUint8Array(ev.value));
+          if (generation === this.generation) this.onStatus?.(hexOrViewToUint8Array(ev?.value));
         });
         this._notifyHandles.push(hStatus);
       }
 
-      await this.op(() => ble.startNotifications({ deviceId: this.deviceId, service: SERVICE_UUID, characteristic: DATA_UUID }));
-      await this.op(() => ble.startNotifications({ deviceId: this.deviceId, service: SERVICE_UUID, characteristic: STATUS_UUID }));
+      await this._startNotifyWithRetry(ble, DATA_UUID, 'data notify', generation);
+      await this._startNotifyWithRetry(ble, STATUS_UUID, 'status notify', generation);
+      this._subscribed = true;
 
       // Optional battery service
       try {
@@ -142,7 +255,7 @@ export class CapacitorBleLink {
           deviceId: this.deviceId,
           service: BATTERY_SERVICE_UUID,
           characteristic: BATTERY_LEVEL_UUID,
-        }));
+        }), 'battery');
         const b = hexOrViewToUint8Array(res?.value);
         if (b.length > 0) this.onBattery?.(b[0]);
       } catch { /* optional */ }
@@ -172,6 +285,11 @@ export class CapacitorBleLink {
     this._clearListeners();
     const ble = getCapBle();
     if (ble) {
+      if (this._subscribed && typeof ble.stopNotifications === 'function') {
+        ble.stopNotifications({ deviceId: this.deviceId, service: SERVICE_UUID, characteristic: DATA_UUID }).catch(() => {});
+        ble.stopNotifications({ deviceId: this.deviceId, service: SERVICE_UUID, characteristic: STATUS_UUID }).catch(() => {});
+      }
+      this._subscribed = false;
       ble.disconnect({ deviceId: this.deviceId }).catch(() => {});
     }
   }
@@ -181,6 +299,7 @@ export class CapacitorBleLink {
     this.generation++;
     this._pendingCoalesced.clear();
     this._clearListeners();
+    this._subscribed = false;
     this.set('reconnecting');
     if (this.retry) return;
     const wait = BACKOFF_MS[Math.min(this.attempt++, BACKOFF_MS.length - 1)] + Math.round(Math.random() * 200);
@@ -216,15 +335,25 @@ export class CapacitorBleLink {
           this._pendingCoalesced.delete(opCode);
           payload = latest;
         }
-        await ble.write({
+        const params = {
           deviceId: this.deviceId,
           service: SERVICE_UUID,
           characteristic: CTRL_UUID,
           value: bytesToHex(payload),
-        });
-      });
+        };
+        try {
+          await ble.write(params);
+        } catch (err) {
+          if (typeof ble.writeWithoutResponse === 'function') {
+            await ble.writeWithoutResponse(params);
+            return;
+          }
+          throw err;
+        }
+      }, 'write');
       return true;
     } catch (err) {
+      if (this.closed) return false;
       this.writeFailures++;
       this.lastError = String(err?.message || err);
       return false;

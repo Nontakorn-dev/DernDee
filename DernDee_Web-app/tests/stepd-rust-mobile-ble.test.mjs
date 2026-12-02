@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRustCoreReady, rustCoreStatus } from '../shared/sensor/rustCore.js';
 import { bleSupport, BleLink } from '../shared/sensor/bleLink.js';
-import { CapacitorBleLink, isCapacitorBleAvailable } from '../shared/sensor/capacitorBleLink.js';
+import { CapacitorBleLink, isCapacitorBleAvailable, knownCapacitorSensors } from '../shared/sensor/capacitorBleLink.js';
 import { normalizeBoxWsUrl, StepdBoxBridge } from '../shared/sensor/boxBridge.js';
 import { encodeAck, encodeGetStatus, encodeStart, PROFILE } from '../shared/sensor/protocol.js';
 import { createScope } from '../shared/lib/scope.js';
@@ -130,7 +130,10 @@ test('BleLink coalesces rapid ACK writes and falls back to writeValueWithoutResp
 test('bleSupport detects Capacitor native CoreBluetooth when Capacitor BluetoothLe plugin is present', () => {
   const prev = globalThis.Capacitor;
   try {
-    globalThis.Capacitor = { Plugins: { BluetoothLe: { initialize: async () => {} } } };
+    globalThis.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: { BluetoothLe: { initialize: async () => {} } },
+    };
     assert.equal(isCapacitorBleAvailable(), true);
     const sup = bleSupport();
     assert.equal(sup.ok, true);
@@ -139,5 +142,34 @@ test('bleSupport detects Capacitor native CoreBluetooth when Capacitor Bluetooth
   } finally {
     if (prev === undefined) delete globalThis.Capacitor;
     else globalThis.Capacitor = prev;
+  }
+});
+
+test('knownCapacitorSensors deduplicates remembered and connected CoreBluetooth peripherals', async () => {
+  const prev = globalThis.__STEPD_NATIVE__;
+  try {
+    globalThis.__STEPD_NATIVE__ = {
+      platform: 'ios',
+      BluetoothLe: {
+        initialize: async () => {},
+        setDisplayStrings: async () => {},
+        getDevices: async ({ deviceIds }) => ({
+          devices: deviceIds.map((id) => ({ deviceId: id, name: 'StepD-Trunk' })),
+        }),
+        getConnectedDevices: async () => ({
+          devices: [
+            { deviceId: 'uuid-1', name: 'StepD-Trunk' },
+            { deviceId: 'uuid-2', name: 'StepD-R-Shank' },
+          ],
+        }),
+      },
+    };
+    const list = await knownCapacitorSensors(['uuid-1']);
+    assert.equal(list.length, 2);
+    assert.equal(list[0].isCapacitor, true);
+    assert.equal(list[1].id, 'uuid-2');
+  } finally {
+    if (prev === undefined) delete globalThis.__STEPD_NATIVE__;
+    else globalThis.__STEPD_NATIVE__ = prev;
   }
 });

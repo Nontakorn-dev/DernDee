@@ -18,7 +18,11 @@ const NOTIFY_RETRIES = 2;
 const passThrough = (fn) => fn();
 
 export function detectBlePlatform() {
-  if (typeof globalThis.Capacitor?.Plugins?.BluetoothLe !== 'undefined') {
+  if (globalThis.__STEPD_NATIVE__?.BluetoothLe) {
+    return 'capacitor';
+  }
+  const cap = globalThis.Capacitor;
+  if (cap?.Plugins?.BluetoothLe && (typeof cap.isNativePlatform !== 'function' || cap.isNativePlatform())) {
     return 'capacitor';
   }
   const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';

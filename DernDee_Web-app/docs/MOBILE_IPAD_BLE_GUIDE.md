@@ -1,8 +1,8 @@
-# StepD Clean — Shared Rust Core (WASM) & Mobile / iPad BLE Stability Architecture
+# StepD Clean — Shared Rust Core (WASM) & Native iOS / iPadOS Capacitor App Guide
 
 ## 1. Unified Rust Core (`stepd-rust-core/`)
 
-`refactor/stepd-clean` now executes the **exact same canonical Rust core** (`stepd-core` + `stepd-imu`) as `StepD Box`, compiled to a zero-dependency ~82 KB WebAssembly binary (`stepd-wasm`):
+`refactor/stepd-clean` runs the **exact same canonical Rust core** (`stepd-core` + `stepd-imu`) as `StepD Box`, compiled to a zero-dependency ~82 KB WebAssembly binary (`stepd-wasm`):
 
 - **CRC-16/CCITT-FALSE** (`shared/sensor/crc16.js` → `stepd_imu::crc16_ccitt_false`)
 - **MG24 Binary Codecs `0xD1` / `0x51`** (`shared/sensor/protocol.js` → `decode_mg24_data` / `decode_mg24_status`)
@@ -16,28 +16,40 @@ npm run build:wasm --prefix DernDee_Web-app
 
 ---
 
-## 2. Maximum BLE Stability Across Android, iPhone & iPad
+## 2. Native iOS / iPadOS Capacitor App (`DernDee_Web-app/ios/`)
 
-| Device / Browser | Recommended Transport | How It Works |
-|---|---|---|
-| **iPad / iPhone Safari** (Zero install) | **StepD Box LAN Bridge** (`boxBridge.js`) | Connects over Wi-Fi WebSocket (`ws://stepd-box.local:8080/ws`) to StepD Box's native Rust `btleplug` BLE supervisor. Bypasses Safari's Web Bluetooth restriction completely with multi-sensor stability. |
-| **iPad / iPhone Native App** | **Capacitor CoreBluetooth** (`capacitorBleLink.js`) | Auto-activates when `@capacitor-community/bluetooth-le` is present. Uses native iOS/iPadOS CoreBluetooth & Android BLE (`CONNECTION_PRIORITY_HIGH` + MTU >= 247 + serialized GATT queue). |
-| **Android Chrome / Edge & iPad Bluefy** | **Hardened Web Bluetooth** (`bleLink.js`) | Serialized cross-sensor `connectGate`, Android GATT 133 settle pacing + `startNotifications()` retries, coalesced latest-only `ACK`/`GET_STATUS` writes, `watchAdvertisements()` auto-reconnect, Screen Wake Lock, and `visibilitychange` foreground recovery. |
+The iOS/iPadOS project is pre-configured for **maximum CoreBluetooth & clinical stability**:
+
+- **Real Apple CoreBluetooth** via `@capacitor-community/bluetooth-le` (`capacitorBleLink.js`):
+  - Auto-restores remembered StepD MG24 sensors on launch via CoreBluetooth `retrievePeripherals(withIdentifiers:)` (`getDevices` + `getConnectedDevices`)
+  - Serialized GATT queue with timeouts + retry on `startNotifications()` + clean `stopNotifications()` teardown
+  - Control write coalescing (latest-only `ACK` / `GET_STATUS`) so rapid notifications never stall writes
+  - Auto-recovers immediately when Bluetooth is toggled off/on (`onEnabledChanged`) or app returns from background (`@capacitor/app`)
+- **Native Screen Keep-Awake** via `@capacitor-community/keep-awake` (sets UIKit `isIdleTimerDisabled = true` while streaming so iPad never dims mid-exercise)
+- **Native Audio Session** (`AppDelegate.swift` sets `AVAudioSession.Category.playback`) so Thai voice cues still play even if the iPad/iPhone silent switch is on
+- **iOS Permissions & Background Modes** pre-configured in `ios/App/App/Info.plist`:
+  - `NSBluetoothAlwaysUsageDescription` (Thai)
+  - `UIBackgroundModes`: `bluetooth-central`, `audio`
+  - `NSLocalNetworkUsageDescription` + `NSBonjourServices` (for optional StepD Box Wi-Fi mode)
+  - `NSMicrophoneUsageDescription` + `NSSpeechRecognitionUsageDescription`
+- **No stale WKWebView cache**: PWA Service Worker is automatically disabled inside native Capacitor (`main.jsx`).
+
+### Build & Run on Your Real iPad / iPhone
+```bash
+cd DernDee_Web-app
+npm run cap:sync:ios
+npm run cap:open:ios
+```
+In Xcode:
+1. Select the **App** target → **Signing & Capabilities** → choose your Apple **Team** (free Apple ID or Apple Developer account).
+2. Plug in your **iPad / iPhone** via USB-C/Lightning, select it as the Run destination, and press **Run (⌘R)**.
 
 ---
 
-## 3. Optional: Packaging Native iPad / iPhone App via Capacitor
+## 3. Transport Matrix Across All Devices
 
-If you want standalone direct CoreBluetooth on iPad/iPhone without StepD Box:
-
-```bash
-cd DernDee_Web-app
-npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor-community/bluetooth-le
-npx cap init "StepD" "com.stepd.rehab" --web-dir dist
-npm run build
-npx cap add ios
-npx cap sync ios
-npx cap open ios
-```
-
-Add `NSBluetoothAlwaysUsageDescription` to `ios/App/App/Info.plist` and enable **Background Modes → Uses Bluetooth LE accessories** in Xcode. `SensorHub` automatically detects `window.Capacitor.Plugins.BluetoothLe` and switches to `CapacitorBleLink` with zero code changes!
+| Device / Mode | Active Transport | Notes |
+|---|---|---|
+| **iPad / iPhone App (Capacitor)** | `CapacitorBleLink` (Apple CoreBluetooth) | **Recommended for standalone iPad/iPhone.** Direct BLE with auto-restore, `KeepAwake`, and `bluetooth-central` background mode. |
+| **iPad / iPhone Safari** | `StepdBoxBridge` (Wi-Fi WebSocket) | Zero-install option: connects to `stepd-box.local:8080` so StepD Box holds native Rust BLE. |
+| **Android Chrome / Desktop** | Hardened `BleLink` (Web Bluetooth) | Android GATT 133 settle pacing + retries, `watchAdvertisements()` restore, coalesced writes, Wake Lock. |
