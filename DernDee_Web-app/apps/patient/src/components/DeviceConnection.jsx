@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     AlertCircle,
@@ -10,9 +10,12 @@ import {
     Loader2,
     Plus,
     Radio,
+    RefreshCw,
+    Settings,
     Trash2,
     Wifi,
     WifiOff,
+    X,
 } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import { getSensorHub } from '@shared/sensor/sensorService.js';
@@ -116,18 +119,79 @@ const DeviceConnection = () => {
     const hub = getSensorHub();
     const summary = useSensorSummary();
     const support = hub.support();
+    const useNativeScanner = hub.canNativeScan();
+
     const [pairing, setPairing] = useState(false);
     const [error, setError] = useState('');
     const [boxUrl, setBoxUrl] = useState(() => summary.box?.url || 'stepd-box.local:8080');
     const [showBoxPanel, setShowBoxPanel] = useState(() => !support.ok || Boolean(summary.box?.connected));
 
+    // In-app native CoreBluetooth scanner modal state (iPhone / iPad / Android Capacitor)
+    const [scanOpen, setScanOpen] = useState(false);
+    const [scanning, setScanning] = useState(false);
+    const [scanStatus, setScanStatus] = useState('');
+    const [scanError, setScanError] = useState('');
+    const [showAllBle, setShowAllBle] = useState(false);
+    const [foundDevices, setFoundDevices] = useState([]);
+
+    const runNativeScan = async (allDevices = showAllBle) => {
+        setScanError('');
+        setFoundDevices([]);
+        setScanning(true);
+        setScanStatus('กำลังเตรียมสแกนบลูทูธ…');
+        try {
+            await hub.startNativeScan({
+                allDevices,
+                onStatus: (msg) => setScanStatus(msg),
+                onDevice: (dev) => {
+                    setFoundDevices((prev) => {
+                        const idx = prev.findIndex((d) => d.id === dev.id);
+                        if (idx >= 0) {
+                            const next = [...prev];
+                            next[idx] = dev;
+                            return next;
+                        }
+                        return [...prev, dev].sort((a, b) => (b.isStepD ? 1 : 0) - (a.isStepD ? 1 : 0));
+                    });
+                },
+            });
+        } catch (scanErr) {
+            setScanning(false);
+            setScanError(String(scanErr?.message || scanErr || 'สแกนบลูทูธไม่สำเร็จ'));
+        }
+    };
+
+    const closeNativeScan = async () => {
+        setScanOpen(false);
+        setScanning(false);
+        await hub.stopNativeScan().catch(() => {});
+    };
+
+    useEffect(() => () => {
+        if (useNativeScanner) hub.stopNativeScan().catch(() => {});
+    }, [hub, useNativeScanner]);
+
+    const handleSelectScannedDevice = async (dev) => {
+        try {
+            await closeNativeScan();
+            await hub.connectNativeDevice(dev);
+        } catch (err) {
+            setError(String(err?.message || err || 'เชื่อมต่อเซนเซอร์ไม่สำเร็จ'));
+        }
+    };
+
     const pair = async () => {
         setError('');
+        if (useNativeScanner) {
+            setScanOpen(true);
+            runNativeScan(showAllBle);
+            return;
+        }
         setPairing(true);
         try {
             await hub.pair();
         } catch (pairError) {
-            // closing the browser or iOS sheet chooser is not an error
+            // closing the browser's chooser is not an error
             const msg = String(pairError?.message || '');
             const cancelled = pairError?.name === 'NotFoundError' || /cancel/i.test(msg);
             if (!cancelled) setError(msg || 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง');
@@ -301,6 +365,102 @@ const DeviceConnection = () => {
                     </div>
                 )}
             </main>
+
+            {/* Native CoreBluetooth Scanner Sheet Modal (iPhone / iPad / Android Capacitor) */}
+            {scanOpen && (
+                <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+                    <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border-2 border-blue-100 p-5 sm:p-6 max-h-[82vh] flex flex-col">
+                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                            <div className="flex items-center gap-2.5">
+                                <Bluetooth className="w-6 h-6 text-blue-600" />
+                                <h2 className="text-xl font-black text-gray-900">ค้นหาเซนเซอร์ StepD</h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closeNativeScan}
+                                className="p-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                aria-label="ปิด"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                            <div className="flex items-center gap-2 font-semibold text-blue-700">
+                                {scanning && <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />}
+                                <span>{scanStatus || 'พร้อมสแกน'}</span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => runNativeScan(showAllBle)}
+                                className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-extrabold text-blue-700"
+                            >
+                                <RefreshCw className="w-3.5 h-3.5" /> สแกนใหม่
+                            </button>
+                        </div>
+
+                        <label className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-gray-600 select-none">
+                            <input
+                                type="checkbox"
+                                checked={showAllBle}
+                                onChange={(e) => {
+                                    const next = e.target.checked;
+                                    setShowAllBle(next);
+                                    runNativeScan(next);
+                                }}
+                                className="rounded border-gray-300"
+                            />
+                            แสดงอุปกรณ์ BLE ทั้งหมดรอบตัว (ใช้ทดสอบว่า CoreBluetooth ทำงาน)
+                        </label>
+
+                        {scanError && (
+                            <div className="mt-3 rounded-2xl border-2 border-red-200 bg-red-50 p-3.5 text-sm font-bold text-red-700">
+                                <p className="flex items-start gap-2">
+                                    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                                    <span>{scanError}</span>
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => hub.openNativeSettings()}
+                                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-extrabold text-white"
+                                >
+                                    <Settings className="w-3.5 h-3.5" /> เปิดการตั้งค่าสิทธิ์ Bluetooth
+                                </button>
+                            </div>
+                        )}
+
+                        <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 min-h-[160px]">
+                            {foundDevices.length === 0 ? (
+                                <div className="rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">
+                                    {scanning
+                                        ? 'กำลังค้นหา… กรุณาเปิดสวิตช์เซนเซอร์ StepD MG24 ใกล้ๆ เครื่อง'
+                                        : 'ยังไม่พบเซนเซอร์ ลองกด “สแกนใหม่” หรือติ๊ก “แสดงอุปกรณ์ BLE ทั้งหมด”'}
+                                </div>
+                            ) : (
+                                foundDevices.map((dev) => (
+                                    <button
+                                        key={dev.id}
+                                        type="button"
+                                        onClick={() => handleSelectScannedDevice(dev)}
+                                        className="w-full rounded-2xl border-2 border-blue-100 bg-blue-50/50 hover:bg-blue-100/70 px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="text-base font-extrabold text-gray-900 truncate">{dev.name}</p>
+                                            <p className="text-xs font-semibold text-gray-500">
+                                                {dev.isStepD ? 'เซนเซอร์ StepD MG24' : 'อุปกรณ์ BLE อื่น'}
+                                                {dev.rssi != null ? ` · สัญญาณ ${dev.rssi} dBm` : ''}
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white">
+                                            เชื่อมต่อ
+                                        </span>
+                                    </button>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

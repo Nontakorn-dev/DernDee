@@ -14,6 +14,9 @@ import {
   requestCapacitorSensor,
   knownCapacitorSensors,
   watchCapacitorBluetoothEnabled,
+  startCapacitorScan,
+  stopCapacitorScan,
+  openCapacitorAppSettings,
 } from './capacitorBleLink.js';
 import { StepdBoxBridge } from './boxBridge.js';
 import { Reassembler } from './reassembler.js';
@@ -310,6 +313,32 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       const ok = bleSupport();
       if (!ok.ok) throw new Error(ok.reason);
       return add(await requestSensor());
+    },
+
+    canNativeScan() {
+      return isCapacitorBleAvailable();
+    },
+
+    startNativeScan(opts) {
+      return startCapacitorScan(opts);
+    },
+
+    stopNativeScan() {
+      return stopCapacitorScan();
+    },
+
+    async connectNativeDevice(device) {
+      await stopCapacitorScan();
+      ensureCapWatcher();
+      return add({
+        id: device.id,
+        name: device.name || 'StepD',
+        isCapacitor: true,
+      });
+    },
+
+    openNativeSettings() {
+      return openCapacitorAppSettings();
     },
 
     connectBox(url) {

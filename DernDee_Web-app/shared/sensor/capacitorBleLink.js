@@ -111,6 +111,75 @@ export async function requestCapacitorSensor() {
   };
 }
 
+let activeScanHandle = null;
+
+/**
+ * Starts a native CoreBluetooth LE scan and streams discovered peripherals to `onDevice`.
+ * Much more reliable on iOS/iPadOS than `requestDevice()`'s UIAlertController/sheet modal.
+ */
+export async function startCapacitorScan({ onDevice, onStatus, allDevices = false } = {}) {
+  await ensureRustCore();
+  onStatus?.('กำลังเปิดระบบ CoreBluetooth…');
+  const ble = await ensureCapInit();
+
+  if (typeof ble.isEnabled === 'function') {
+    const res = await withTimeout(ble.isEnabled(), 5000, 'ตรวจสอบสถานะบลูทูธไม่สำเร็จ').catch(() => ({ value: true }));
+    if (res && res.value === false) {
+      throw new Error('บลูทูธปิดอยู่ กรุณาเปิดบลูทูธใน Control Center ของ iPhone / iPad แล้วลองใหม่');
+    }
+  }
+
+  await stopCapacitorScan();
+
+  if (typeof ble.addListener === 'function') {
+    activeScanHandle = await ble.addListener('onScanResult', (res) => {
+      const dev = res?.device;
+      if (!dev?.deviceId) return;
+      const name = dev.name || res?.localName || '';
+      const uuids = Array.isArray(res?.uuids) ? res.uuids.map((u) => String(u).toLowerCase()) : [];
+      const isStepD =
+        uuids.includes(SERVICE_UUID) ||
+        /^StepD/i.test(name);
+      if (!allDevices && !isStepD) return;
+      onDevice?.({
+        id: dev.deviceId,
+        name: name || `BLE (${dev.deviceId.slice(0, 6)})`,
+        rssi: typeof res?.rssi === 'number' ? res.rssi : null,
+        isStepD,
+        isCapacitor: true,
+      });
+    });
+  }
+
+  onStatus?.(allDevices ? 'กำลังสแกนอุปกรณ์ BLE ทั้งหมดรอบตัว…' : 'กำลังสแกนหาเซนเซอร์ StepD MG24…');
+  const scanOptions = allDevices
+    ? { allowDuplicates: false }
+    : { services: [SERVICE_UUID], allowDuplicates: false };
+  await withTimeout(
+    ble.requestLEScan(scanOptions),
+    6000,
+    'เริ่มสแกนบลูทูธไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Bluetooth ในการตั้งค่า',
+  );
+}
+
+export async function stopCapacitorScan() {
+  if (activeScanHandle) {
+    try { await activeScanHandle.remove?.(); } catch { /* ignore */ }
+    activeScanHandle = null;
+  }
+  const ble = getCapBle();
+  if (ble && typeof ble.stopLEScan === 'function') {
+    await ble.stopLEScan().catch(() => {});
+  }
+}
+
+export async function openCapacitorAppSettings() {
+  const ble = getCapBle();
+  if (ble && typeof ble.openAppSettings === 'function') {
+    await ble.openAppSettings().catch(() => {});
+  }
+}
+
 /**
  * Retrieves previously paired StepD MG24 sensors on iOS/iPadOS via CoreBluetooth
  * `retrievePeripherals(withIdentifiers:)` and currently connected peripherals.
