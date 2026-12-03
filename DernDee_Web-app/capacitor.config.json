@@ -2,14 +2,16 @@
   "appId": "com.stepd.rehab",
   "appName": "StepDee",
   "webDir": "dist",
+  "backgroundColor": "#F4F8FB",
   "server": {
     "iosScheme": "capacitor",
     "androidScheme": "https"
   },
   "ios": {
-    "contentInset": "automatic",
+    "contentInset": "never",
     "allowsLinkPreview": false,
-    "preferredContentMode": "recommended"
+    "preferredContentMode": "recommended",
+    "scrollEnabled": true
   },
   "plugins": {
     "BluetoothLe": {

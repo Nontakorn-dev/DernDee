@@ -7,6 +7,22 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    private func configureWebViewEdgeToEdge() {
+        let clinicalBg = UIColor(red: 244.0 / 255.0, green: 248.0 / 255.0, blue: 251.0 / 255.0, alpha: 1.0)
+        window?.backgroundColor = clinicalBg
+        guard let vc = window?.rootViewController as? CAPBridgeViewController else { return }
+        vc.view.backgroundColor = clinicalBg
+        if let webView = vc.webView {
+            webView.isOpaque = false
+            webView.backgroundColor = clinicalBg
+            webView.scrollView.backgroundColor = clinicalBg
+            webView.scrollView.bounces = false
+            webView.scrollView.alwaysBounceVertical = false
+            webView.scrollView.alwaysBounceHorizontal = false
+            webView.scrollView.contentInsetAdjustmentBehavior = .never
+        }
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Ensure Thai voice coaching MP3s and game SFX still play cleanly on iPhone/iPad
         // even when the hardware silent switch is toggled on.
@@ -16,6 +32,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             try session.setActive(true)
         } catch {
             // Non-fatal: WKWebView will still manage audio playback.
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.configureWebViewEdgeToEdge()
         }
         return true
     }
@@ -30,6 +49,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        configureWebViewEdgeToEdge()
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

@@ -89,6 +89,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
   --h-shadow: 0 1px 2px rgba(15, 43, 58, .05), 0 4px 14px rgba(15, 43, 58, .05);
   --h-shadow-lg: 0 2px 4px rgba(15, 43, 58, .06), 0 14px 32px rgba(15, 43, 58, .09);
   position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: none;
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   color: var(--h-ink);
   background: #eef5f6;
