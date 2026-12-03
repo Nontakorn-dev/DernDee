@@ -13,7 +13,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         guard let vc = window?.rootViewController as? CAPBridgeViewController else { return }
         vc.view.backgroundColor = clinicalBg
         if let webView = vc.webView {
-            webView.isOpaque = false
+            webView.isOpaque = true
             webView.backgroundColor = clinicalBg
             webView.scrollView.backgroundColor = clinicalBg
             webView.scrollView.bounces = false
@@ -21,6 +21,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             webView.scrollView.alwaysBounceHorizontal = false
             webView.scrollView.contentInsetAdjustmentBehavior = .never
         }
+    }
+
+    private func notifyWebViewAppState(isActive: Bool) {
+        guard let vc = window?.rootViewController as? CAPBridgeViewController,
+              let webView = vc.webView else { return }
+        let js = "window.dispatchEvent(new CustomEvent('stepd:app-state',{detail:{isActive:\(isActive ? "true" : "false")}}));"
+        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -40,9 +47,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
+        notifyWebViewAppState(isActive: false)
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
+        notifyWebViewAppState(isActive: false)
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
@@ -50,6 +59,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         configureWebViewEdgeToEdge()
+        notifyWebViewAppState(isActive: true)
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

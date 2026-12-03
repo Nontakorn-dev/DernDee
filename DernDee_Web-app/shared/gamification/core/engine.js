@@ -33,13 +33,40 @@ export class Engine {
     this._up = new THREE.Vector3(0, 1, 0);
     this.lost = false;
     this.gen = 0;
+    this.backgrounded = typeof document !== 'undefined' && document.hidden;
+    this._loop = null;
+    this._lastFrameMs = 0;
+    this._pendingScene = null;
+  }
+
+  setBackgrounded(hidden) {
+    const next = Boolean(hidden);
+    if (this.backgrounded === next) return;
+    this.backgrounded = next;
+    if (!this.renderer || this.scope.disposed) return;
+    if (next) {
+      // iOS kills WKWebView GPUProcess immediately if WebGL/Metal commands execute in background.
+      try { this.renderer.setAnimationLoop(null); } catch { /* ignore */ }
+    } else if (!this.lost && this._loop) {
+      this._lastFrameMs = performance.now();
+      this.renderer.setAnimationLoop(this._loop);
+      if (this._pendingScene) {
+        const pending = this._pendingScene;
+        this._pendingScene = null;
+        void this.show(pending);
+      }
+    }
   }
 
   async init() {
     // forceWebGL: the WebGL2 backend (required on iOS WKWebView to avoid Metal WebGPU GPUProcess crashes)
     const useWebGL = this.forceWebGL || isIOSWebKit();
     this.lowMemoryGpu = isIOSWebKit();
-    const r = new THREE.WebGPURenderer({ antialias: !this.lowMemoryGpu, forceWebGL: useWebGL });
+    const r = new THREE.WebGPURenderer({
+      antialias: !this.lowMemoryGpu,
+      forceWebGL: useWebGL,
+      powerPreference: this.lowMemoryGpu ? 'low-power' : 'default',
+    });
     r.setPixelRatio(this.pixelRatio());
     r.shadowMap.enabled = true;
     r.shadowMap.type = this.lowMemoryGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -55,6 +82,7 @@ export class Engine {
     const lost = (info) => {
       if (this.lost) return;
       this.lost = true;
+      try { r.setAnimationLoop(null); } catch { /* ignore */ }
       console.warn('graphics device lost', info);
       this.onLost?.(info);
     };
@@ -70,10 +98,25 @@ export class Engine {
     this.watchDpr();
     this.resize();
 
-    let last = performance.now();
-    r.setAnimationLoop((now) => {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));   // rAF stamps can precede `last` on the first frame
-      last = now;
+    // Halt WebGL/Metal rendering the instant the app resigns active or backgrounds (prevents iOS GPUProcess crash).
+    if (typeof document !== 'undefined') {
+      this.scope.listen(document, 'visibilitychange', () => this.setBackgrounded(document.hidden));
+    }
+    if (typeof window !== 'undefined') {
+      this.scope.listen(window, 'pagehide', () => this.setBackgrounded(true));
+      this.scope.listen(window, 'pageshow', () => this.setBackgrounded(typeof document !== 'undefined' && document.hidden));
+      this.scope.listen(window, 'stepd:app-state', (e) => {
+        if (typeof e?.detail?.isActive === 'boolean') {
+          this.setBackgrounded(!e.detail.isActive);
+        }
+      });
+    }
+
+    this._lastFrameMs = performance.now();
+    this._loop = (now) => {
+      if (this.backgrounded || (typeof document !== 'undefined' && document.hidden)) return;
+      const dt = Math.max(0, Math.min(0.05, (now - this._lastFrameMs) / 1000));   // rAF stamps can precede `last` on the first frame
+      this._lastFrameMs = now;
       this.time += dt;
       if (this.onTick) this.onTick(dt, this.time);
       if (!this.scene || this.idle || this.lost) return;   // idle: the simple view covers the scene
@@ -84,7 +127,10 @@ export class Engine {
         console.error(e);
         this.postReady = false;
       }
-    });
+    };
+    if (!this.backgrounded) {
+      r.setAnimationLoop(this._loop);
+    }
     this.scope.add(() => r.setAnimationLoop(null));
   }
 
@@ -114,7 +160,7 @@ export class Engine {
   get canvas() { return this.renderer?.domElement || this.surface; }
 
   pixelRatio() {
-    const cap = this.lowMemoryGpu ? 1.25 : 1.75;
+    const cap = this.lowMemoryGpu ? 1.0 : 1.75;
     return Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1, cap);
   }
 
@@ -214,6 +260,11 @@ export class Engine {
     if (!this.renderer) { this.scene = scene; return; }
     this.scene = null;   // don't draw while pipelines are still compiling
     this.disposePost();
+    if (this.backgrounded || (typeof document !== 'undefined' && document.hidden)) {
+      this._pendingScene = scene;
+      return;
+    }
+    this._pendingScene = null;
     try { await this.renderer.compileAsync(scene, this.camera); } catch (e) { /* first frame compiles anyway */ }
     // cleared (game closed) or superseded while compiling: never resurrect that scene
     if (this.scope.disposed || gen !== this.gen) return;
@@ -239,6 +290,7 @@ export class Engine {
   // free everything a scene allocated: geometry, materials and their textures, environment,
   // shadow maps and instanced buffers
   clear(scene = this.scene) {
+    if (this._pendingScene === scene || scene === this.scene) this._pendingScene = null;
     if (!scene) return;
     this.gen++;
     if (this.scene === scene) { this.scene = null; this.disposePost(); }

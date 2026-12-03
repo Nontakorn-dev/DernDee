@@ -200,8 +200,20 @@ function usePackedAlphaDraw(videoRef, canvasRef, enabled, videoSrc) {
       return luma < 16;
     };
 
+    let appActive = typeof document === 'undefined' || !document.hidden;
+    const handleAppState = (e) => {
+      if (typeof e?.detail?.isActive === 'boolean') {
+        appActive = e.detail.isActive;
+      }
+    };
+    const handleVisibility = () => {
+      appActive = !document.hidden;
+    };
+    window.addEventListener('stepd:app-state', handleAppState);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     const drawOnce = () => {
-      if (drawing || stopped) return;
+      if (drawing || stopped || !appActive || (typeof document !== 'undefined' && document.hidden)) return;
       const now = performance.now();
       if (now - lastDrawAt < 33) return;
         if (!scratchContext || !framedContext || video.readyState < 2 || video.seeking || !video.videoWidth || !video.videoHeight) {
@@ -267,6 +279,8 @@ function usePackedAlphaDraw(videoRef, canvasRef, enabled, videoSrc) {
     return () => {
       stopped = true;
       cancelDraw();
+      window.removeEventListener('stepd:app-state', handleAppState);
+      document.removeEventListener('visibilitychange', handleVisibility);
       video.removeEventListener('play', schedule);
       video.removeEventListener('playing', schedule);
       video.removeEventListener('loadeddata', schedule);
@@ -539,20 +553,22 @@ function CrossfadeStage({
     const videos = [videoARef.current, videoBRef.current];
     let raf = 0;
     const tick = () => {
-      videos.forEach((video) => {
-        const mediaSrc = video?.currentSrc || video?.getAttribute?.('src') || '';
-        if (!video || video.paused || video.seeking || !/TALK_SMALL/i.test(mediaSrc)) {
-          return;
-        }
-        const wrapped = wrapTalkLoopTime(video.currentTime, loopStart, loopEnd);
-        if (wrapped !== video.currentTime) {
-          try {
-            video.currentTime = wrapped;
-          } catch {
-            // decoder may not be ready yet
+      if (typeof document === 'undefined' || !document.hidden) {
+        videos.forEach((video) => {
+          const mediaSrc = video?.currentSrc || video?.getAttribute?.('src') || '';
+          if (!video || video.paused || video.seeking || !/TALK_SMALL/i.test(mediaSrc)) {
+            return;
           }
-        }
-      });
+          const wrapped = wrapTalkLoopTime(video.currentTime, loopStart, loopEnd);
+          if (wrapped !== video.currentTime) {
+            try {
+              video.currentTime = wrapped;
+            } catch {
+              // decoder may not be ready yet
+            }
+          }
+        });
+      }
       raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);
