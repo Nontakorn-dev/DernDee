@@ -9,6 +9,7 @@
 import { createScope } from '../lib/scope.js';
 import { setStoragePrefix } from './core/store.js';
 import { voiceGuide } from './ui/voice.js';
+import { sfx } from './ui/sfx.js';
 import { GameApp } from './app.js';
 
 const FONT_URL = 'https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap';
@@ -39,6 +40,11 @@ export function createGamificationApp(container, {
   setStoragePrefix(storagePrefix);
   voiceGuide.setBase(assetBase);
   ensureFont(fontUrl);
+  if (typeof document !== 'undefined') {
+    const unlock = () => { sfx.unlock(); voiceGuide.unlock(); };
+    scope.listen(document, 'pointerdown', unlock, { passive: true });
+    scope.listen(document, 'touchstart', unlock, { passive: true });
+  }
 
   const host = document.createElement('div');
   host.className = 'stepd-gamification-host';

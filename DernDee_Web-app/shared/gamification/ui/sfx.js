@@ -1,29 +1,62 @@
 import { store } from '../core/store.js';
 
-// Soft synthesized cues (no audio files). Starts after the first tap, as browsers require.
-let ctx = null, master = null;
+// Soft synthesized cues (no audio files). Unlocks cleanly on iOS WKWebView & desktop browsers.
+let ctx = null, master = null, unlocked = false;
+// Tiny valid 1-sample silent WAV data URI — primes iOS .playback audio route even with Silent Switch ON.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+let primeAudio = null;
+
 // C-major pentatonic kept in a comfortable middle register; MELODY walks up and down it
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 const MELODY = [0, 1, 2, 3, 4, 3, 2, 4, 5, 4, 3, 2, 3, 4, 2, 5];
 const isMuted = () => store.get('muted', '0') === '1';
 
 function ac() {
+  if (typeof window === 'undefined') return null;
   if (!ctx) {
     const A = window.AudioContext || window.webkitAudioContext;
     if (!A) return null;
     ctx = new A();
     master = ctx.createGain();
-    master.gain.value = 0.32;
+    master.gain.value = 0.52;
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
 
-function tone(freq, { at = 0, dur = 0.35, type = 'sine', vol = 0.6, glide = 0 } = {}) {
-  if (isMuted()) return;
+function primeIosAudio() {
+  if (typeof Audio === 'undefined') return;
+  try {
+    if (!primeAudio) {
+      primeAudio = new Audio(SILENT_WAV);
+      primeAudio.playsInline = true;
+      primeAudio.setAttribute?.('playsinline', '');
+      primeAudio.volume = 0.01;
+    }
+    primeAudio.play?.().catch(() => {});
+  } catch { /* ignore */ }
+}
+
+function unlockNow() {
   const c = ac();
-  if (!c) return;
+  if (c) {
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    if (!unlocked) {
+      try {
+        const buf = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        src.connect(c.destination);
+        src.start(0);
+        unlocked = true;
+      } catch { /* ignore */ }
+    }
+  }
+  primeIosAudio();
+}
+
+function scheduleTone(c, freq, { at = 0, dur = 0.35, type = 'sine', vol = 0.6, glide = 0 } = {}) {
   const t = c.currentTime + at;
   const o = c.createOscillator(), g = c.createGain();
   o.type = type;
@@ -37,15 +70,29 @@ function tone(freq, { at = 0, dur = 0.35, type = 'sine', vol = 0.6, glide = 0 } 
   o.stop(t + dur + 0.05);
 }
 
-// the shared, unlocked audio context (recorded voice clips play through it too)
+function tone(freq, opts = {}) {
+  if (isMuted()) return;
+  const c = ac();
+  if (!c) return;
+  if (c.state === 'suspended') {
+    c.resume().then(() => {
+      if (!isMuted()) scheduleTone(c, freq, opts);
+    }).catch(() => {});
+    return;
+  }
+  scheduleTone(c, freq, opts);
+}
+
+// the shared, unlocked audio context (recorded voice clips can fall back to it)
 export const audioContext = ac;
 
 export const sfx = {
-  unlock() { ac(); },
+  unlock() { unlockNow(); },
   get muted() { return isMuted(); },
   toggle() {
     const m = !isMuted();
     store.set('muted', m ? '1' : '0');
+    if (!m) unlockNow();
     return m;
   },
   tick(accent = false) { tone(accent ? 880 : 660, { dur: 0.12, vol: 0.35, type: 'triangle' }); },
