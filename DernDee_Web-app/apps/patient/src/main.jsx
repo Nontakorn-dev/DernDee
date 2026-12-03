@@ -12,7 +12,10 @@ import ProtectedRoute from '@shared/auth/ProtectedRoute.jsx'
 import { UserAuthContextProvider } from '@shared/context/UserAuthContext.jsx'
 import { registerDernDeePwa } from '@shared/pwa/registerPwa.js'
 import { initCapacitorRuntime, isNativeCapacitor } from '@patient/native/capacitorRuntime.js'
+import { getSensorHub } from '@shared/sensor/sensorService.js'
 import '@shared/index.css'
+
+const isStepdBoxKiosk = typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__)
 
 const FreeWalkSession = lazy(() => import('@patient/components/walk/FreeWalkSession.jsx'))
 const WalkSummary = lazy(() => import('@patient/components/WalkSummary.jsx'))
@@ -27,10 +30,10 @@ function PageFallback() {
 const protectedPage = (path, element) => ({ path, element: <ProtectedRoute>{element}</ProtectedRoute> })
 
 const router = createBrowserRouter([
-  { path: '/', element: <Login /> },
-  { path: '/login', element: <Login /> },
-  { path: '/register', element: <Register /> },
-  { path: '/reset-password', element: <ResetPassword /> },
+  { path: '/', element: isStepdBoxKiosk ? <Navigate to="/home" replace /> : <Login /> },
+  { path: '/login', element: isStepdBoxKiosk ? <Navigate to="/home" replace /> : <Login /> },
+  { path: '/register', element: isStepdBoxKiosk ? <Navigate to="/home" replace /> : <Register /> },
+  { path: '/reset-password', element: isStepdBoxKiosk ? <Navigate to="/home" replace /> : <ResetPassword /> },
   protectedPage('/home', <Home />),
   protectedPage('/profile', <Profile />),
   protectedPage('/settings', <Settings />),
@@ -47,8 +50,13 @@ const router = createBrowserRouter([
 
 initCapacitorRuntime()
 
-// Never register a PWA service worker inside native iOS/iPadOS WKWebView (prevents stale cache issues).
-if (!isNativeCapacitor()) {
+if (isStepdBoxKiosk) {
+  // Auto-connect to the local StepD Box Rust BLE/Simulator daemon on the same origin.
+  void getSensorHub().connectBox(window.location.origin).catch(() => {})
+}
+
+// Never register a PWA service worker inside native iOS/iPadOS WKWebView or StepD Box Kiosk.
+if (!isNativeCapacitor() && !isStepdBoxKiosk) {
   registerDernDeePwa()
 }
 

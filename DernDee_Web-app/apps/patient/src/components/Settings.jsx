@@ -42,6 +42,17 @@ const Settings = () => {
         setMessage('');
 
         try {
+            if (typeof window !== 'undefined' && window.__STEPD_BOX_KIOSK__) {
+                await fetch('/api/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language: normalized.language }),
+                }).catch(() => {});
+                applyUserPreferences(normalized);
+                setMessage('Settings saved');
+                window.setTimeout(() => setMessage(''), 2000);
+                return;
+            }
             const updatedProfile = await updateUserPreferences(user.uid, normalized);
             applyUserPreferences(updatedProfile.preferences);
             await refreshProfile();

@@ -116,8 +116,9 @@ const DeviceConnection = () => {
     const returnTo = location.state?.returnTo || '/home';
     const hub = getSensorHub();
     const summary = useSensorSummary();
-    const support = hub.support();
-    const useNativeScanner = hub.canNativeScan();
+    const isKiosk = typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
+    const support = isKiosk ? { ok: true, reason: '' } : hub.support();
+    const useNativeScanner = !isKiosk && hub.canNativeScan();
 
     const [pairing, setPairing] = useState(false);
     const [error, setError] = useState('');
@@ -173,6 +174,17 @@ const DeviceConnection = () => {
 
     const pair = async () => {
         setError('');
+        if (isKiosk) {
+            setPairing(true);
+            try {
+                await fetch('/api/sensors/scan', { method: 'POST' });
+            } catch (scanErr) {
+                setError(String(scanErr?.message || scanErr || (isTh ? 'ค้นหาเซนเซอร์ไม่สำเร็จ' : 'Sensor scan failed')));
+            } finally {
+                setPairing(false);
+            }
+            return;
+        }
         if (useNativeScanner) {
             setScanOpen(true);
             runNativeScan();

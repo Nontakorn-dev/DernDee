@@ -13,6 +13,51 @@ import { applyUserPreferences } from '@shared/services/userPreferences.js'
 
 const userAuthContext = createContext();
 const bypassEmailConfirmationInDev = import.meta.env.DEV && import.meta.env.VITE_SUPABASE_SKIP_EMAIL_CONFIRMATION === 'true';
+const isStepdBoxKiosk = () => typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
+
+async function loadKioskProfile() {
+    let name = 'StepD Patient';
+    let language = 'th';
+    let dailyStepGoal = 500;
+    try {
+        const res = await fetch('/api/bootstrap');
+        if (res.ok) {
+            const data = await res.json();
+            const active = data?.active_profile || data?.profiles?.[0];
+            if (active?.name) name = active.name;
+            if (data?.settings?.language === 'en' || data?.settings?.language === 'th') {
+                language = data.settings.language;
+            }
+            if (Number(active?.daily_step_goal) > 0) {
+                dailyStepGoal = Number(active.daily_step_goal);
+            }
+        }
+    } catch {
+        // Offline fallback uses sensible defaults
+    }
+    const localProfile = {
+        id: 'stepd-box-local',
+        full_name: name,
+        role: 'patient',
+        preferences: {
+            theme: 'light',
+            language,
+            dailyStepGoal,
+            notifications: true,
+            dataSharing: false,
+            analytics: false,
+        },
+    };
+    const localUser = {
+        uid: 'stepd-box-local',
+        id: 'stepd-box-local',
+        email: 'offline@stepd-box.local',
+        displayName: name,
+        photoURL: null,
+        role: 'patient',
+    };
+    return { localUser, localProfile };
+}
 
 export function UserAuthContextProvider({ children }) {
 
@@ -20,7 +65,7 @@ export function UserAuthContextProvider({ children }) {
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const offlineSessionSync = useOfflineSessionSync({
-        enabled: isSupabaseConfigured && Boolean(user?.uid),
+        enabled: !isStepdBoxKiosk() && isSupabaseConfigured && Boolean(user?.uid),
     });
 
     const syncAuthenticatedUser = async (authUser) => {
@@ -42,6 +87,14 @@ export function UserAuthContextProvider({ children }) {
     };
 
     async function refreshProfile() {
+        if (isStepdBoxKiosk()) {
+            const { localUser, localProfile } = await loadKioskProfile();
+            applyUserPreferences(localProfile.preferences);
+            setProfile(localProfile);
+            setUser(localUser);
+            return localProfile;
+        }
+
         if (!user?.uid) {
             return null;
         }
@@ -191,6 +244,10 @@ export function UserAuthContextProvider({ children }) {
     }
 
     async function logOut() {
+        if (isStepdBoxKiosk()) {
+            return;
+        }
+
         const supabase = getSupabaseClient();
 
         if (user?.role === 'patient') {
@@ -208,6 +265,18 @@ export function UserAuthContextProvider({ children }) {
     }
 
     useEffect(() => {
+        if (isStepdBoxKiosk()) {
+            let active = true;
+            void loadKioskProfile().then(({ localUser, localProfile }) => {
+                if (!active) return;
+                applyUserPreferences(localProfile.preferences);
+                setProfile(localProfile);
+                setUser(localUser);
+                setLoading(false);
+            });
+            return () => { active = false; };
+        }
+
         if (!isSupabaseConfigured) {
             console.warn('Supabase is not configured. Authentication is disabled until VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set.');
             setLoading(false);
@@ -252,7 +321,7 @@ export function UserAuthContextProvider({ children }) {
     }, []);
 
     useEffect(() => {
-        if (!user?.uid || profile?.role !== 'patient') {
+        if (isStepdBoxKiosk() || !user?.uid || profile?.role !== 'patient') {
             return undefined;
         }
 
