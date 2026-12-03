@@ -5,7 +5,7 @@ import { COACH_MODES } from '@shared/coach/coachConfig.js';
 import { fetchCoachSessionRecap } from '@shared/coach/geminiCoachApi.js';
 import { fetchLatestPatientSession, fetchPatientSessionById } from '@shared/services/sessionService.js';
 import { formatAppDate, normalizeUserPreferences } from '@shared/services/userPreferences.js';
-import { Footprints, Gauge, TrendingUp, Clock, Zap, MessageCircle, Inbox, Calendar } from 'lucide-react';
+import { ArrowLeft, Footprints, Gauge, TrendingUp, Clock, Zap, MessageCircle, Inbox, Calendar } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 
 function hasLiveSummaryState(state) {
@@ -159,25 +159,33 @@ const WalkSummary = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200 flex items-center justify-center">
+            <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-700 text-lg font-semibold">กำลังโหลดข้อมูล...</p>
+                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดผลวิเคราะห์...</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200">
-            <header className="bg-white shadow-xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-12 object-contain" />
+        <div className="stepd-page flex flex-col">
+            <header className="stepd-topbar px-4 sm:px-6">
+                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/home')}
+                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        aria-label="กลับหน้าหลัก"
+                    >
+                        <ArrowLeft className="w-6 h-6" />
+                    </button>
+                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
+                    <div className="w-12" />
                 </div>
-                <div className="w-10"></div>
             </header>
 
-            <main className="p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8 pb-6 max-w-7xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-6xl mx-auto">
                 {error && (
                     <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                         {error}

@@ -272,48 +272,53 @@ const Telemedicine = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200 flex items-center justify-center">
+            <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-700 text-lg font-semibold">Loading telemedicine...</p>
+                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดห้องปรึกษาแพทย์...</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200 flex flex-col">
-            <header className="bg-white shadow-xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between flex-shrink-0">
-                <div className="flex items-center gap-3">
+        <div className="stepd-page flex flex-col">
+            <header className="stepd-topbar px-4 sm:px-6 flex-shrink-0">
+                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
                     <button
+                        type="button"
                         onClick={() => navigate('/home')}
-                        className="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors"
+                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <ArrowLeft className="w-6 h-6" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-10 md:h-12 object-contain" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
+                    <div className="w-12" />
                 </div>
             </header>
 
-            <main className="flex-1 flex flex-col max-w-7xl mx-auto w-full p-3 sm:p-4 lg:p-6 min-h-0">
+            <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] min-h-0">
                 {!selectedDoctor ? (
-                    <div className="flex-1 bg-white rounded-3xl shadow-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center">
-                        <MessageCircle className="w-16 h-16 text-blue-400 mb-4" />
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">No doctor linked yet</h1>
-                        <p className="mt-3 max-w-xl text-sm sm:text-base text-gray-600">
-                            Ask your doctor to add this Patient User ID on the Doctor Dashboard. After they link it, this chat will open the same conversation they see in Messages.
+                    <div className="flex-1 bg-white rounded-[28px] border-2 border-sky-200 shadow-[0_8px_24px_rgba(15,41,66,0.07)] p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+                        <div className="w-20 h-20 rounded-full bg-sky-100 text-blue-600 flex items-center justify-center mb-4">
+                            <MessageCircle className="w-10 h-10" />
+                        </div>
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">ยังไม่ได้เชื่อมกับแพทย์</h1>
+                        <p className="mt-3 max-w-xl text-base sm:text-lg text-slate-600">
+                            ส่งรหัสผู้ป่วยด้านล่างให้แพทย์หรือนักกายภาพเพิ่มในระบบ เพื่อเริ่มพูดคุยผ่านแชทนี้
                         </p>
-                        <div className="mt-6 w-full max-w-xl rounded-2xl bg-blue-50 px-4 py-4 text-left ring-1 ring-blue-100">
-                            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-600">Patient User ID</p>
-                            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <p className="break-all font-mono text-sm text-gray-800 sm:text-base">{user?.uid || '-'}</p>
+                        <div className="mt-6 w-full max-w-xl rounded-2xl bg-sky-50 px-5 py-4 text-left border-2 border-sky-200">
+                            <p className="text-sm font-bold text-blue-700">รหัสผู้ป่วย (Patient ID)</p>
+                            <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <p className="break-all font-mono text-base font-semibold text-slate-800">{user?.uid || '-'}</p>
                                 <button
                                     type="button"
                                     onClick={handleCopyPatientId}
-                                    className="inline-flex w-fit items-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50"
+                                    className="min-h-[48px] inline-flex w-fit items-center gap-2 rounded-full border-2 border-sky-300 bg-white px-5 py-2 text-base font-bold text-blue-700 transition-colors hover:bg-sky-50"
                                 >
-                                    {copiedPatientId ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                                    <span>{copiedPatientId ? 'Copied' : 'Copy ID'}</span>
+                                    {copiedPatientId ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
+                                    <span>{copiedPatientId ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}</span>
                                 </button>
                             </div>
                         </div>

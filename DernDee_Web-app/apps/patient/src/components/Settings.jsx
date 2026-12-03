@@ -247,32 +247,35 @@ const Settings = () => {
         };
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200">
-            <header className="bg-white shadow-xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+        <div className="stepd-page flex flex-col">
+            <header className="stepd-topbar px-4 sm:px-6">
+                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
                     <button
+                        type="button"
                         onClick={() => navigate('/home')}
-                        className="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors"
+                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <ArrowLeft className="w-6 h-6" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-10 md:h-12 object-contain" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
+                    <div className="w-12" />
                 </div>
             </header>
 
-            <main className="p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8 pb-6 max-w-7xl mx-auto">
-                <div className="bg-gradient-to-br from-white via-blue-50 to-blue-100 border-2 border-blue-200 rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 mb-4">
-                    <div className="flex flex-col items-center text-center pt-6">
-                        <div className="w-20 h-20 rounded-full bg-blue-100 border-4 border-white shadow-2xl flex items-center justify-center mb-4">
-                            <User className="w-10 h-10 text-blue-600" />
+            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-4xl mx-auto">
+                <div className="bg-gradient-to-br from-white via-sky-50 to-sky-100/80 border-2 border-sky-200 rounded-[28px] shadow-[0_8px_24px_rgba(15,41,66,0.07)] p-5 sm:p-6 mb-5">
+                    <div className="flex flex-col items-center text-center py-2">
+                        <div className="w-18 h-18 p-4 rounded-full bg-sky-100 border-4 border-white shadow-md flex items-center justify-center mb-3">
+                            <User className="w-9 h-9 text-blue-600" />
                         </div>
-                        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800 mb-2">{labels.title}</h1>
-                        <p className="text-base sm:text-lg text-gray-600">{labels.subtitle}</p>
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-1">{labels.title}</h1>
+                        <p className="text-base sm:text-lg text-slate-600">{labels.subtitle}</p>
                         {(saving || message) && (
-                            <p className="mt-3 text-sm font-semibold text-blue-700">{saving ? '...' : labels.saved}</p>
+                            <p className="mt-3 text-base font-bold text-blue-700">{saving ? 'กำลังบันทึก...' : labels.saved}</p>
                         )}
                         {error && (
-                            <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700">{error}</p>
+                            <p className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-base font-medium text-rose-700">{error}</p>
                         )}
                     </div>
                 </div>

@@ -265,32 +265,34 @@ function Profile() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200 flex items-center justify-center">
-                <div className="flex flex-col items-center gap-6">
-                    <div className="w-12 h-12 border-4 border-blue-400 border-t-transparent rounded-full animate-spin"></div>
-                    <p className="text-lg text-gray-700">Loading profile...</p>
+            <div className="stepd-page flex items-center justify-center">
+                <div className="flex flex-col items-center gap-5">
+                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin"></div>
+                    <p className="text-lg font-semibold text-slate-700">กำลังโหลดข้อมูลส่วนตัว...</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200">
-            {/* Header - matching Home.jsx */}
-            <header className="bg-white shadow-xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+        <div className="stepd-page flex flex-col">
+            <header className="stepd-topbar px-4 sm:px-6">
+                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
                     <button
+                        type="button"
                         onClick={() => navigate('/home')}
-                        className="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors"
+                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <ArrowLeft className="w-6 h-6" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-10 md:h-12 object-contain" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
+                    <div className="w-12" />
                 </div>
             </header>
 
             {/* Main Content */}
-            <main className="p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8 pb-6 max-w-7xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-5xl mx-auto">
                 {/* Error and Success Messages */}
                 {error && (
                     <div className="bg-red-50 border-2 border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 flex items-center justify-between">

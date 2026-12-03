@@ -8,14 +8,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     private func configureWebViewEdgeToEdge() {
-        let clinicalBg = UIColor(red: 244.0 / 255.0, green: 248.0 / 255.0, blue: 251.0 / 255.0, alpha: 1.0)
-        window?.backgroundColor = clinicalBg
+        let stepdBg = UIColor(red: 215.0 / 255.0, green: 230.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
+        window?.backgroundColor = stepdBg
         guard let vc = window?.rootViewController as? CAPBridgeViewController else { return }
-        vc.view.backgroundColor = clinicalBg
+        vc.view.backgroundColor = stepdBg
         if let webView = vc.webView {
             webView.isOpaque = true
-            webView.backgroundColor = clinicalBg
-            webView.scrollView.backgroundColor = clinicalBg
+            webView.backgroundColor = stepdBg
+            webView.scrollView.backgroundColor = stepdBg
             webView.scrollView.bounces = false
             webView.scrollView.alwaysBounceVertical = false
             webView.scrollView.alwaysBounceHorizontal = false

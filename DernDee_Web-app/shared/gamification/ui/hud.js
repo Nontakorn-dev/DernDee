@@ -219,8 +219,8 @@ export class Hud {
     const s = this.sensorState, dev = this.source === 'device';
     const cls = 'src-chip ' + (dev ? (s?.live ? 'ok' : 'warn') : 'demo');
     if (c.className !== cls) c.className = cls;
-    const bat = s?.lowestBattery != null ? ` · ${s.lowestBattery}%` : '';
-    setText(c.querySelector('span'), dev ? (s?.live ? `เซนเซอร์ ${s.connected || 1}${bat}` : 'รอเซนเซอร์') : 'โหมดสาธิต');
+    const bat = s?.lowestBattery != null ? ` ${s.lowestBattery}%` : '';
+    setText(c.querySelector('span'), dev ? (s?.live ? `เซนเซอร์พร้อม${bat}` : 'รอเซนเซอร์') : 'โหมดสาธิต');
   }
 
   setView(v) {
@@ -401,7 +401,7 @@ export class Hud {
     }
     if (this._hit !== hit) { this._hit = hit; this.meterEl.classList.toggle('hit', hit); }
     setHtml(E.val, val);
-    setText(E.hint, hit ? 'ค้างไว้' : aim);
+    setText(E.hint, hit ? 'ถึงเป้าแล้ว ค้างไว้!' : aim);
     setText(E.max, max);
   }
 
@@ -422,7 +422,7 @@ export class Hud {
     this._cue = key;
     const usePicto = icon === 'picto' || (icon === 'hold' && this.spec.cueIcon === 'picto');
     el.className = 'cue ' + tone + (usePicto ? ' picto' : '');
-    E.head.textContent = tone === 'good' ? 'เยี่ยมมาก' : 'เคล็ดลับ';
+    E.head.textContent = tone === 'good' ? 'เยี่ยมมาก!' : tone === 'hold' ? 'ถึงเป้าแล้ว ค้างไว้' : 'ทำตามนี้';
     E.glyph.innerHTML = usePicto ? '' : I[icon] || I.arrow;
     const svg = E.glyph.querySelector('svg');
     if (svg && icon === 'arrow') svg.style.rotate = `${rot}deg`;

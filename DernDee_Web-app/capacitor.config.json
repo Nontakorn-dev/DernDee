@@ -2,7 +2,7 @@
   "appId": "com.stepd.rehab",
   "appName": "StepDee",
   "webDir": "dist",
-  "backgroundColor": "#F4F8FB",
+  "backgroundColor": "#D7E6F2",
   "server": {
     "iosScheme": "capacitor",
     "androidScheme": "https"

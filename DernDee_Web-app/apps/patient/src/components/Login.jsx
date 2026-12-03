@@ -164,7 +164,7 @@ function Login() {
             className="min-h-screen bg-[#D7E6F2] text-slate-900 lg:landscape:bg-[#E8EEF4]"
             style={{ fontFamily: "'Prompt', 'Noto Sans Thai', sans-serif" }}
         >
-            <div className="mx-auto flex min-h-screen max-w-5xl items-center px-4 py-8 sm:px-6 md:portrait:max-w-[33.6rem] md:portrait:px-10 lg:landscape:max-w-[1100px] lg:landscape:px-8">
+            <div className="mx-auto flex min-h-dvh max-w-5xl items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 md:portrait:max-w-[33.6rem] md:portrait:px-10 lg:landscape:max-w-[1100px] lg:landscape:px-8">
                 <div className="grid w-full gap-5 lg:landscape:min-h-[680px] lg:landscape:grid-cols-[0.92fr_1.08fr] lg:landscape:items-stretch lg:landscape:gap-0 lg:landscape:overflow-hidden lg:landscape:rounded-[32px] lg:landscape:bg-white lg:landscape:shadow-[0_24px_60px_rgba(15,23,42,0.12)]">
                     <AuthBrandPanel
                         description={(
@@ -177,11 +177,10 @@ function Login() {
                     />
 
                     <section className="flex flex-col justify-center rounded-[32px] border-2 border-sky-200 bg-white p-6 shadow-[0_8px_28px_rgba(14,165,233,0.10)] sm:p-8 md:portrait:min-h-[40rem] md:portrait:px-10 md:portrait:py-14 lg:landscape:min-h-0 lg:landscape:rounded-none lg:landscape:border-0 lg:landscape:shadow-none lg:landscape:px-10 lg:landscape:py-9">
-                        <img src={stepdeeLogo} alt="StepDee" className="mb-6 h-10 object-contain lg:landscape:hidden" />
-                        <h2 className="text-[28px] font-bold tracking-tight text-sky-950">เข้าสู่ระบบ</h2>
-                        <p className="mb-6 mt-1 text-sky-800/70">
-                            <span className="lg:landscape:hidden">Sign in with Google or your email</span>
-                            <span className="hidden lg:landscape:inline">ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ</span>
+                        <img src={stepdeeLogo} alt="StepDee" className="mb-5 h-11 object-contain lg:landscape:hidden" />
+                        <h2 className="text-3xl font-extrabold tracking-tight text-sky-950">เข้าสู่ระบบ</h2>
+                        <p className="mb-6 mt-1.5 text-base text-sky-900/75">
+                            ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ
                         </p>
 
                         {awaitingSignupOtp ? (

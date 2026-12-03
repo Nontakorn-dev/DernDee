@@ -1242,16 +1242,17 @@ const FreeWalkSession = () => {
 
   return (
     <div className="free-walk-session relative flex h-dvh flex-col overflow-hidden">
-      <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 bg-white px-4 py-3 shadow-xl sm:px-6 sm:py-4 lg:px-8">
+      <header className="stepd-topbar relative z-20 flex shrink-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate('/therapy')}
-            className="rounded-full p-2 text-gray-600 transition hover:bg-gray-100 hover:text-gray-800"
+            className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition"
+            aria-label="กลับหน้าเลือกท่าฝึก"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-6 w-6" />
           </button>
-          <img src={stepdeeLogo} alt="StepDee" className="h-10 object-contain sm:h-12" />
+          <img src={stepdeeLogo} alt="StepDee" className="h-10 object-contain sm:h-11" />
         </div>
         <WalkConnectionPills connected={sensorStreaming} />
       </header>

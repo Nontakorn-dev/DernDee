@@ -4,7 +4,7 @@
 
 :root {
   font-family: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-  line-height: 1.5;
+  line-height: 1.55;
   font-weight: 400;
 }
 
@@ -14,12 +14,19 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  font-size: 17px;
+  height: 100%;
+  background-color: #d7e6f2;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
-  height: 100%;
-  background-color: #f4f8fb;
-  color: #0f2b3a;
+  min-height: 100%;
+  background-color: #d7e6f2;
+  color: #0f2942;
   font-family: 'Prompt', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
   overscroll-behavior: none;
   overscroll-behavior-y: none;
@@ -34,8 +41,28 @@ textarea {
   font-family: inherit;
 }
 
-header {
-  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
+.stepd-page {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, #e5f0fa 0%, #d7e6f2 55%, #cce0f0 100%);
+  color: #0f2942;
+}
+
+.stepd-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(186, 214, 238, 0.8);
+  box-shadow: 0 2px 12px rgba(15, 41, 66, 0.05);
+  padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+  padding-bottom: 0.65rem;
+}
+
+html:not(.dark) .stepd-page .shadow-2xl,
+html:not(.dark) .stepd-page .shadow-xl {
+  box-shadow: 0 8px 24px rgba(15, 41, 66, 0.07) !important;
 }
 
 html.dark {

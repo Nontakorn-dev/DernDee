@@ -36,8 +36,8 @@ export class Hub {
         <div class="hint">แบบเรียบง่าย: แสดงเฉพาะค่าที่วัดได้ ไม่มีฉากเกม</div></div></div>
       <main class="hub-inner">
         <section class="hub-head">
-          <div class="head-text"><span class="hello"></span><h1>มาเริ่มฝึกไปด้วยกัน</h1>
-            <p>เลือกการฝึกที่อยากลอง ดูท่าสาธิต แล้วเริ่มฝึกตามจังหวะของคุณ</p></div>
+          <div class="head-text"><span class="hello"></span><h1>เลือกท่าฝึกวันนี้</h1>
+            <p>แตะเลือกด่านที่ต้องการ แล้วกดปุ่มเริ่มฝึก</p></div>
           <div class="head-stats">
             <div class="goal" role="img"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="prg" cx="32" cy="32" r="26" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${RING.toFixed(1)}"/></svg>
               <div class="goal-t"><b></b><small>วันนี้</small></div></div>
@@ -65,13 +65,12 @@ export class Hub {
       card.className = 'game';
       card.dataset.id = spec.id;
       card.style.cssText = tones(HUES[spec.id] || [176, 60]) + `;--i:${i + offset}`;
-      const kit = spec.kit === 'plate' ? 'แผ่นวัดแรง' : 'เซนเซอร์ IMU';
       card.innerHTML = `
         <div class="g-icon"><span class="g-num">${String(i + 1).padStart(2, '0')}</span>${GAME_ART[spec.id] || ''}</div>
         <div class="g-title"><span class="g-action">${spec.action}</span><h2>${spec.name}</h2></div>
         <button class="cta g-start"></button>
         <p class="g-blurb">${spec.blurb || spec.howto}</p>
-        <div class="g-chips"><span class="chip muscle">${spec.muscle?.th || ''}</span><span class="chip">${spec.posture || ''}</span><span class="chip kit ${spec.kit || 'imu'}">${I.sensor}${kit}</span></div>
+        <div class="g-chips"><span class="chip muscle">${spec.muscle?.th || ''}</span><span class="chip">${spec.posture || ''}</span></div>
         <div class="g-levels" role="radiogroup" aria-label="เลือกด่าน">
           ${Array.from({ length: LEVELS }, (_, l) => `<button role="radio" data-l="${l}"><span>ด่าน ${l + 1}</span><i class="lv-stars"></i></button>`).join('')}
         </div>`;
@@ -147,8 +146,8 @@ export class Hub {
     const n = s?.connected || 0;
     const warn = s?.fault || (s?.lowestBattery != null && s.lowestBattery < 20);
     pill.className = 'sensor-pill ' + (n ? (warn ? 'warn' : 'ok') : 'demo');
-    pill.querySelector('span').textContent = s?.fault === 'battery' ? 'แบตเตอรี่เซนเซอร์ใกล้หมด กรุณาชาร์จ'
-      : n ? `เซนเซอร์ ${n} ตัว${s.lowestBattery != null ? ` · แบต ${s.lowestBattery}%` : ''}` : 'ยังไม่ได้เชื่อมเซนเซอร์';
+    pill.querySelector('span').textContent = s?.fault === 'battery' ? 'แบตใกล้หมด'
+      : n ? `เชื่อมแล้ว ${n} ตัว${s.lowestBattery != null ? ` · ${s.lowestBattery}%` : ''}` : 'เชื่อมเซนเซอร์';
   }
 
   // greeting, goal, streak, points and each card's level — re-read whenever the hub comes back

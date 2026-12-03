@@ -202,38 +202,39 @@ const History = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200 flex items-center justify-center" style={{ fontFamily: "'Prompt', 'Noto Sans Thai', sans-serif" }}>
+            <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-700 text-lg font-semibold">Loading history...</p>
+                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดประวัติการฝึก...</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-100 to-blue-200" style={{ fontFamily: "'Prompt', 'Noto Sans Thai', sans-serif" }}>
-            {/* Header */}
-            {/* Header */}
-            <header className="bg-white shadow-xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+        <div className="stepd-page flex flex-col">
+            <header className="stepd-topbar px-4 sm:px-6">
+                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
                     <button
+                        type="button"
                         onClick={() => navigate('/home')}
-                        className="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors"
+                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <ArrowLeft className="w-6 h-6" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-10 md:h-12 object-contain" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
+                    <div className="w-12" />
                 </div>
             </header>
 
             {/* Main Content */}
-            <main className="p-3 sm:p-4 lg:p-6 pb-6 max-w-7xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2rem,env(safe-area-inset-bottom))] max-w-7xl mx-auto">
                 {/* Title Section */}
-                <div className="mb-4 sm:mb-6">
+                <div className="mb-5 sm:mb-6">
                     <div className="mb-4 mt-1">
-                        <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold text-gray-900 break-words">
-                            Therapy Measurement History
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 break-words">
+                            ประวัติการฝึกกายภาพ
                         </h1>
                     </div>
 
@@ -241,23 +242,24 @@ const History = () => {
                     <div className="flex flex-col sm:flex-row gap-3 mb-4">
                         {/* Search Bar */}
                         <div className="flex-1 relative">
-                            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="Search history..."
+                                placeholder="ค้นหาประวัติการฝึก..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none text-sm sm:text-base"
+                                className="w-full min-h-[54px] pl-12 pr-4 py-3 rounded-2xl border-2 border-sky-200 bg-white focus:border-blue-500 focus:outline-none text-base"
                             />
                         </div>
 
                         {/* Filter Button */}
                         <button
+                            type="button"
                             onClick={() => setShowFilterModal(!showFilterModal)}
-                            className="px-4 py-3 bg-white border-2 border-gray-200 hover:border-blue-500 rounded-xl font-bold text-sm sm:text-base transition-all duration-300 flex items-center gap-2"
+                            className="min-h-[54px] px-5 py-3 bg-white border-2 border-sky-200 hover:border-blue-500 rounded-2xl font-bold text-base text-slate-800 transition-all flex items-center justify-center gap-2 shadow-sm"
                         >
-                            <Filter className="w-5 h-5" />
-                            <span>Filter</span>
+                            <Filter className="w-5 h-5 text-blue-600" />
+                            <span>ตัวกรอง</span>
                         </button>
 
                         {/* Sort Dropdown */}
