@@ -2,7 +2,7 @@ use crate::engine::StepdRuntime;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::Utc;
@@ -10,20 +10,56 @@ use futures::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::Arc;
 use stepd_core::{
     AppSettings, BodyPosition, ClientCommand, Language, MuscleGameId, PatientProfile,
     SensorConnectionState, ServerEvent, SessionRecord, SessionType, SimulatorScenario,
 };
 use stepd_games::muscle_game_catalog;
 use tower_http::cors::CorsLayer;
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::services::ServeDir;
 use uuid::Uuid;
 
+fn load_kiosk_index_html(frontend_dir: &std::path::Path) -> String {
+    let patient_index = frontend_dir.join("apps").join("patient").join("index.html");
+    let root_index = frontend_dir.join("index.html");
+    let chosen = if patient_index.is_file() {
+        patient_index
+    } else {
+        root_index
+    };
+    let raw = std::fs::read_to_string(&chosen).unwrap_or_else(|_| {
+        "<!doctype html><html><head><title>StepD Box</title></head><body><div id=\"root\">StepD Box UI not built</div></body></html>".to_string()
+    });
+    let flag = "<script>window.__STEPD_BOX_KIOSK__=true;</script>";
+    if raw.contains("<head>") {
+        raw.replacen("<head>", &format!("<head>{flag}"), 1)
+    } else {
+        format!("{flag}{raw}")
+    }
+}
+
 pub fn build_router(runtime: StepdRuntime, assets_dir: PathBuf, frontend_dir: PathBuf) -> Router {
-    let index_html = frontend_dir.join("index.html");
-    let spa_service = ServeDir::new(&frontend_dir).not_found_service(ServeFile::new(index_html));
+    let kiosk_html = Arc::new(load_kiosk_index_html(&frontend_dir));
+    let frontend_assets = frontend_dir.join("assets");
+    let assets_service = ServeDir::new(frontend_assets).fallback(ServeDir::new(assets_dir));
+    let fallback_html = Arc::clone(&kiosk_html);
+    let root_html = Arc::clone(&kiosk_html);
+    let spa_service = ServeDir::new(&frontend_dir)
+        .append_index_html_on_directories(false)
+        .fallback(get(move || {
+            let html = Arc::clone(&fallback_html);
+            async move { Html((*html).clone()) }
+        }));
 
     Router::new()
+        .route(
+            "/",
+            get(move || {
+                let html = Arc::clone(&root_html);
+                async move { Html((*html).clone()) }
+            }),
+        )
         .route("/api/health", get(health))
         .route("/api/bootstrap", get(bootstrap))
         .route("/api/games", get(get_games_catalog))
@@ -47,7 +83,7 @@ pub fn build_router(runtime: StepdRuntime, assets_dir: PathBuf, frontend_dir: Pa
         .route("/api/profiles", get(list_profiles).post(upsert_profile))
         .route("/api/settings", get(get_settings).put(update_settings))
         .route("/ws", get(ws_handler))
-        .nest_service("/assets", ServeDir::new(assets_dir))
+        .nest_service("/assets", assets_service)
         .fallback_service(spa_service)
         .layer(CorsLayer::permissive())
         .with_state(runtime)

@@ -47,7 +47,7 @@ pub enum SensorMount {
 
 /// Canonical StepD sensor body positions matching MG24 NVM role IDs (1..=7) + Force Plate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[serde(rename_all = "snake_case")]
 pub enum BodyPosition {
     Trunk,
     LeftThigh,
