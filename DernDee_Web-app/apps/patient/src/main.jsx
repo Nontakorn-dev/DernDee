@@ -10,7 +10,7 @@ import Settings from '@patient/components/Settings.jsx'
 import DeviceConnection from '@patient/components/DeviceConnection.jsx'
 import ProtectedRoute from '@shared/auth/ProtectedRoute.jsx'
 import { UserAuthContextProvider } from '@shared/context/UserAuthContext.jsx'
-import { registerDernDeePwa } from '@shared/pwa/registerPwa.js'
+import { registerStepDPwa } from '@shared/pwa/registerPwa.js'
 import { initCapacitorRuntime, isNativeCapacitor } from '@patient/native/capacitorRuntime.js'
 import { getSensorHub } from '@shared/sensor/sensorService.js'
 import '@shared/index.css'
@@ -61,7 +61,7 @@ if (isStepdBoxKiosk) {
 
 // Never register a PWA service worker inside native iOS/iPadOS WKWebView or StepD Box Kiosk.
 if (!isNativeCapacitor() && !isStepdBoxKiosk) {
-  registerDernDeePwa()
+  registerStepDPwa()
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

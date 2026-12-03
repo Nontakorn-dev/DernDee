@@ -288,7 +288,7 @@ function Profile() {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>

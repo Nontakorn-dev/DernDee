@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>th</string>
 	<key>CFBundleDisplayName</key>
-	<string>StepDee</string>
+	<string>StepD</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,19 +23,19 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>StepDee ต้องการใช้บลูทูธเพื่อเชื่อมต่อเซนเซอร์ StepD MG24 สำหรับการฝึกเดินและฟื้นฟูกล้ามเนื้อ</string>
+	<string>StepD ต้องการใช้บลูทูธเพื่อเชื่อมต่อเซนเซอร์ StepD MG24 สำหรับการฝึกเดินและฟื้นฟูกล้ามเนื้อ</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>StepDee ต้องการใช้บลูทูธเพื่อเชื่อมต่อเซนเซอร์ StepD MG24</string>
+	<string>StepD ต้องการใช้บลูทูธเพื่อเชื่อมต่อเซนเซอร์ StepD MG24</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>StepDee ใช้เครือข่าย Wi-Fi ท้องถิ่นเพื่อเชื่อมต่อกล่อง StepD Box เมื่อใช้งานโหมด Wi-Fi</string>
+	<string>StepD ใช้เครือข่าย Wi-Fi ท้องถิ่นเพื่อเชื่อมต่อกล่อง StepD Box เมื่อใช้งานโหมด Wi-Fi</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_http._tcp</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>StepDee ใช้ไมโครโฟนสำหรับพูดคุยกับโค้ชฟื้นฟูการเดิน</string>
+	<string>StepD ใช้ไมโครโฟนสำหรับพูดคุยกับโค้ชฟื้นฟูการเดิน</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>StepDee ใช้การรับรู้เสียงพูดสำหรับรับคำถามระหว่างฝึกเดิน</string>
+	<string>StepD ใช้การรับรู้เสียงพูดสำหรับรับคำถามระหว่างฝึกเดิน</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

@@ -261,7 +261,7 @@ const Home = () => {
             {/* Responsive Top Bar */}
             <header className="stepd-topbar px-4 sm:px-6 lg:px-8">
                 <div className="mx-auto max-w-[1120px] flex items-center justify-between gap-4">
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
 
                     {/* Desktop / iPad Segmented Navigation */}
                     <nav

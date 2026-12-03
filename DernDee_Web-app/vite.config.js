@@ -429,8 +429,8 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         },
         manifest: {
-          name: 'StepDee',
-          short_name: 'StepDee',
+          name: 'StepD',
+          short_name: 'StepD',
           description: 'Real-time gait rehabilitation platform with offline-first therapy sessions.',
           theme_color: '#2563eb',
           background_color: '#eff6ff',

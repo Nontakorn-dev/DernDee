@@ -7,15 +7,19 @@ export const DEFAULT_USER_PREFERENCES = {
   analytics: true,
 }
 
-const THEME_STORAGE_KEY = 'derndee.theme'
-const LANG_STORAGE_KEY = 'derndee.language'
+const THEME_STORAGE_KEY = 'stepd.theme'
+const LANG_STORAGE_KEY = 'stepd.language'
+const LEGACY_THEME_STORAGE_KEY = 'derndee.theme'
+const LEGACY_LANG_STORAGE_KEY = 'derndee.language'
 
 export function getStoredLanguage() {
   if (typeof window === 'undefined') {
     return 'th'
   }
   try {
-    return window.localStorage.getItem(LANG_STORAGE_KEY) === 'en' ? 'en' : 'th'
+    const val = window.localStorage.getItem(LANG_STORAGE_KEY)
+      ?? window.localStorage.getItem(LEGACY_LANG_STORAGE_KEY)
+    return val === 'en' ? 'en' : 'th'
   } catch {
     return 'th'
   }
@@ -102,6 +106,7 @@ export function restoreStoredTheme() {
 
   try {
     const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
+      ?? window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)
     document.documentElement.classList.toggle('dark', storedTheme === 'dark')
     document.documentElement.lang = getStoredLanguage()
   } catch {

@@ -149,7 +149,7 @@ const DoctorDashboard = () => {
                 <div className="w-40 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 flex items-center justify-center">
                     <img
                         src={stepdeeLogo}
-                        alt="StepDee Logo"
+                        alt="StepD Logo"
                         className="w-full h-full object-contain"
                     />
                 </div>

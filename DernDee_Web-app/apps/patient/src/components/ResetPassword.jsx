@@ -47,7 +47,7 @@ function ResetPassword() {
             return undefined;
         }
 
-        const sentFlag = `derndee-recovery-otp:${emailFromQuery.toLowerCase()}`;
+        const sentFlag = `stepd-recovery-otp:${emailFromQuery.toLowerCase()}`;
         const alreadySent = sentRecoveryEmails.has(emailFromQuery.toLowerCase())
             || window.sessionStorage.getItem(sentFlag) === '1';
 
@@ -104,7 +104,7 @@ function ResetPassword() {
 
         try {
             await requestPasswordRecovery(email.trim());
-            window.sessionStorage.setItem(`derndee-recovery-otp:${email.trim().toLowerCase()}`, '1');
+            window.sessionStorage.setItem(`stepd-recovery-otp:${email.trim().toLowerCase()}`, '1');
             setAwaitingOtp(true);
             setNotice('ส่งรหัส 6 หลักไปที่อีเมลแล้ว กรอกด้านล่างเพื่อตั้งรหัสผ่านใหม่');
         } catch (err) {
@@ -174,13 +174,13 @@ function ResetPassword() {
                             <>
                                 ตั้งรหัสผ่านใหม่
                                 <br />
-                                เพื่อเข้าใช้งานเดินดีต่อได้ทันที
+                                เพื่อเข้าใช้งาน StepD ต่อได้ทันที
                             </>
                         )}
                     />
 
                     <section className="flex flex-col justify-center rounded-[32px] border-2 border-sky-200 bg-white p-6 shadow-[0_8px_28px_rgba(14,165,233,0.10)] sm:p-8 md:portrait:min-h-[40rem] md:portrait:px-10 md:portrait:py-14 lg:landscape:min-h-0 lg:landscape:rounded-none lg:landscape:border-0 lg:landscape:shadow-none lg:landscape:px-10 lg:landscape:py-9">
-                        <img src={stepdeeLogo} alt="StepDee" className="mb-5 h-10 object-contain lg:landscape:hidden" />
+                        <img src={stepdeeLogo} alt="StepD" className="mb-5 h-10 object-contain lg:landscape:hidden" />
                         <h2 className="text-2xl font-bold tracking-tight text-sky-950">{isTh ? 'ตั้งรหัสผ่านใหม่' : 'Reset Password'}</h2>
                         <p className="mb-6 mt-1 text-sm text-sky-900/70">{isTh ? 'ยืนยันด้วยรหัส 6 หลักจากอีเมล แล้วตั้งรหัสผ่านใหม่' : 'Verify the 6-digit code from your email to set a new password'}</p>
 

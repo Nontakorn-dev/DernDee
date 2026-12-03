@@ -1,6 +1,6 @@
 import { registerSW } from 'virtual:pwa-register'
 
-export function registerDernDeePwa() {
+export function registerStepDPwa() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return () => {}
   }
@@ -8,7 +8,7 @@ export function registerDernDeePwa() {
   const updateSW = registerSW({
     immediate: true,
     onOfflineReady() {
-      console.info('StepDee is ready for offline use.')
+      console.info('StepD is ready for offline use.')
     },
     onNeedRefresh() {
       void updateSW(true)

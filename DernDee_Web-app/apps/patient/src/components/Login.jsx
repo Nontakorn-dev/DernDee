@@ -179,7 +179,7 @@ function Login() {
                     />
 
                     <section className="flex flex-col justify-center rounded-[32px] border-2 border-sky-200 bg-white p-6 shadow-[0_8px_28px_rgba(14,165,233,0.10)] sm:p-8 md:portrait:min-h-[40rem] md:portrait:px-10 md:portrait:py-14 lg:landscape:min-h-0 lg:landscape:rounded-none lg:landscape:border-0 lg:landscape:shadow-none lg:landscape:px-10 lg:landscape:py-9">
-                        <img src={stepdeeLogo} alt="StepDee" className="mb-5 h-10 object-contain lg:landscape:hidden" />
+                        <img src={stepdeeLogo} alt="StepD" className="mb-5 h-10 object-contain lg:landscape:hidden" />
                         <h2 className="text-2xl font-bold tracking-tight text-sky-950">{isTh ? 'เข้าสู่ระบบ' : 'Sign In'}</h2>
                         <p className="mb-6 mt-1 text-sm text-sky-900/70">
                             {isTh ? 'ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ' : 'Sign in with Google or your email'}

@@ -1252,7 +1252,7 @@ const FreeWalkSession = () => {
           >
             <ArrowLeft className="h-[22px] w-[22px]" />
           </button>
-          <img src={stepdeeLogo} alt="StepDee" className="h-8 object-contain sm:h-9" />
+          <img src={stepdeeLogo} alt="StepD" className="h-8 object-contain sm:h-9" />
         </div>
         <WalkConnectionPills connected={sensorStreaming} />
       </header>

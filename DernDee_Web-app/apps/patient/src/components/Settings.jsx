@@ -161,7 +161,7 @@ const Settings = () => {
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = `derndee-data-${user.uid.slice(0, 8)}.json`;
+            anchor.download = `stepd-data-${user.uid.slice(0, 8)}.json`;
             anchor.click();
             URL.revokeObjectURL(url);
             setMessage('Data exported');
@@ -218,7 +218,7 @@ const Settings = () => {
             dataSharing: 'Share data with my doctor',
             dataSharingHelp: 'Required to attach session results in telemedicine chat',
             analytics: 'Usage analytics',
-            analyticsHelp: 'Allow StepDee to keep anonymous product improvement data',
+            analyticsHelp: 'Allow StepD to keep anonymous product improvement data',
             data: 'Your data',
             exportData: 'Export data',
             exportHelp: 'Download your profile and session history as JSON',
@@ -269,7 +269,7 @@ const Settings = () => {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>

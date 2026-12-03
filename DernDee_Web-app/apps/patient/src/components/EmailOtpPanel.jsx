@@ -104,7 +104,7 @@ function EmailOtpPanel({
             </div>
 
             <ol className="space-y-1.5 rounded-2xl border-2 border-sky-100 bg-sky-50/80 px-4 py-3 text-sm leading-6 text-sky-900">
-                <li>1. เปิดเมลจาก <span className="font-semibold">เดินดี &lt;noreply@stepdee.com&gt;</span></li>
+                <li>1. เปิดเมลจาก <span className="font-semibold">StepD &lt;noreply@stepdee.com&gt;</span></li>
                 <li>2. ถ้าไม่เจอ ให้ดูที่ Spam, โปรโมชัน หรือ Updates</li>
                 <li>3. คัดลอกรหัส 6 หลักล่าสุด แล้วพิมพ์หรือวางด้านล่าง</li>
             </ol>
