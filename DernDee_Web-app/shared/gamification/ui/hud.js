@@ -557,22 +557,40 @@ export class Hud {
     const el = this.ringEl;
     if (this._ringOn !== on) { this._ringOn = on; el.classList.toggle('on', on); }
     if (this._ringDone !== done) { this._ringDone = done; el.classList.toggle('done', done); }
-    if (pos) setStyle(el, 'translate', `${Math.round(pos.x)}px ${Math.round(pos.y)}px`);
+    if (pos) {
+      const { w: W, h: H } = this.size();
+      const padX = Math.min(64, W * 0.25);
+      const x = Math.max(padX, Math.min(W - padX, pos.x));
+      const y = Math.max(110, Math.min(H - 110, pos.y));
+      setStyle(el, 'translate', `${Math.round(x)}px ${Math.round(y)}px`);
+    }
     const off = (339.3 * (1 - k)).toFixed(1);
     if (this._ringK !== off) { this._ringK = off; this.rEls.prg.setAttribute('stroke-dashoffset', off); }
     setText(this.rEls.num, label);
   }
 
   toast(text, pos, tone = 'good') {
+    const { w: W, h: H } = this.size();
     if (this.root.classList.contains('simple-on')) {
       const r = this.rel(this.simple.stage.getBoundingClientRect());
       pos = { x: r.left + r.width / 2, y: r.top + r.height * 0.3 };
     }
     const t = h('div', 'toast ' + tone, text);
     t.setAttribute('role', 'status');
-    t.style.left = pos.x + 'px';
-    t.style.top = pos.y + 'px';
+    t.style.left = Math.round(pos?.x ?? W / 2) + 'px';
+    t.style.top = Math.round(pos?.y ?? H * 0.42) + 'px';
     this.root.append(t);
+    // Clamp inside the viewport using measured pill dimensions so toasts near edges are never clipped
+    const halfW = (t.offsetWidth || 160) / 2;
+    const halfH = (t.offsetHeight || 44) / 2;
+    const minX = Math.min(W / 2, halfW + 16);
+    const maxX = Math.max(W / 2, W - halfW - 16);
+    const minY = Math.min(H / 2, 128 + halfH);
+    const maxY = Math.max(H / 2, H - 104 - halfH);
+    const clampedX = Math.max(minX, Math.min(maxX, pos?.x ?? W / 2));
+    const clampedY = Math.max(minY, Math.min(maxY, pos?.y ?? H * 0.42));
+    t.style.left = Math.round(clampedX) + 'px';
+    t.style.top = Math.round(clampedY) + 'px';
     this.scope.timeout(() => t.remove(), 1900);
   }
 
