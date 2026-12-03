@@ -458,9 +458,6 @@ export default defineConfig(({ mode }) => {
         { find: '@shared', replacement: path.resolve(__dirname, 'shared') },
         { find: '@patient', replacement: path.resolve(__dirname, 'apps/patient/src') },
         { find: '@clinic', replacement: path.resolve(__dirname, 'apps/clinic/src') },
-        // the exercise games (shared/gamification) use the WebGPU build of three.js; addons that
-        // import plain 'three' must get the same build (standalone demo does this with an importmap)
-        { find: /^three$/, replacement: 'three/webgpu' },
         // Live.connect() needs BrowserWebSocket.connect(). The Node build of
         // @google/genai returns a native WebSocket, which throws
         // "X is not a function" after minify (seen as "FI is not a function").

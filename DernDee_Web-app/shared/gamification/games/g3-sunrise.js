@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { V, group, Track, basic, halo, clamp, damp, lerp, ease, rad, rand } from '../core/kit.js';
 import { BASE } from '../core/body.js';
 import { oneD, band, pc, sec, score3 } from './common.js';

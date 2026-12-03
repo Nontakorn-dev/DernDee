@@ -1,6 +1,5 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { color, float, normalView, positionViewDirection, uniform } from 'three/tsl';
 
 // 3D demonstrator for the intro card: the xbot mannequin posed from the same joint angles as the
 // 2D pictograms (body.js), standing on a turntable with the props the exercise needs and the
@@ -50,17 +49,18 @@ class RobotStage {
   async init() {
     const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
-    const r = new THREE.WebGPURenderer({
+    const r = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: !isIOS,
       alpha: true,
-      forceWebGL: this.backend === 'WebGL2' || isIOS,
+      stencil: false,
+      powerPreference: 'low-power',
     });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, isIOS ? 1 : 2));
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, isIOS ? 1 : 1.5));
     r.shadowMap.enabled = !isIOS;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0x000000, 0);
-    await r.init();
     this.r = r;
 
     const s = (this.scene = new THREE.Scene());
@@ -111,11 +111,38 @@ class RobotStage {
     s.add(model);
     // working muscle: a soft x-ray glow, bright in the middle and fading to nothing at its rim,
     // drawn through the body so muscles on the back of the leg show too
-    this.glowK = uniform(0.7);
-    const facing = normalView.dot(positionViewDirection).abs();
-    this.glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
-    this.glowMat.colorNode = color(0xff5a4c);
-    this.glowMat.opacityNode = facing.pow(float(2.2)).mul(this.glowK);
+    this.glowK = { value: 0.7 };
+    this.glowMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xff5a4c) },
+        uGlowK: this.glowK,
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vNormalView = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform float uGlowK;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          float facing = abs(dot(normalize(vNormalView), normalize(vViewPos)));
+          float alpha = pow(facing, 2.2) * uGlowK;
+          gl_FragColor = vec4(uColor, alpha);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
     this.glows = [];
     return this;
   }
@@ -272,12 +299,13 @@ class RobotStage {
 export function createRobotStageProvider(backend, base = '') {
   const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  const isKiosk = typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
   let p = null, stage = null, disposed = false;
   return {
     get() {
-      // Avoid allocating a second concurrent 3D WebGL context inside iOS WKWebView (prevents GPU Jetsam kills);
+      // Avoid allocating a second concurrent 3D WebGL context inside iOS WKWebView or StepD Box (Pi);
       // intro cards smoothly show the animated 2D exercise pictogram instead.
-      if (disposed || isIOS) return Promise.resolve(null);
+      if (disposed || isIOS || isKiosk) return Promise.resolve(null);
       p ??= (stage = new RobotStage(backend, base)).init().catch((e) => { console.warn('robot demo unavailable', e); return null; });
       return p;
     },

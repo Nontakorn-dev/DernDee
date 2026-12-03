@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { C, V, group, rbox, cyl, ball, torus, lathe, cylBetween, Track, mat, waterMaterial, flower, stringLights, paperLantern, clamp, damp, lerp, ease, rad } from '../core/kit.js';
 import { SEATED } from '../core/body.js';
 import { produce, pile, radius } from './produce.js';

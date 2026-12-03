@@ -1,7 +1,6 @@
-import * as THREE from 'three/webgpu';
-import { pass, screenUV, smoothstep } from 'three/tsl';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import * as THREE from 'three';
 import { createScope } from '../../lib/scope.js';
+import { setWaterTime } from './kit.js';
 
 function isIOSWebKit() {
   if (typeof navigator === 'undefined') return false;
@@ -10,14 +9,17 @@ function isIOSWebKit() {
   return /iPhone|iPad|iPod/i.test(ua) || touchMac;
 }
 
-// One WebGPU renderer for the whole app. Games hand it a scene; the engine owns the loop,
-// soft bloom + vignette post-processing, framing on resize, and screen projection for the HUD.
-// Coordinates from project() are relative to the host element, like the HUD's own layout.
+function isKioskBox() {
+  return typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
+}
+
+// Lightweight WebGL2 renderer shared across all 9 exercise games.
+// Uses standard THREE.WebGLRenderer (no heavy WebGPU/TSL/Bloom runtime) and auto-pauses
+// the animation loop to 0% GPU whenever the patient is on the Hub or backgrounds the app.
 export class Engine {
-  constructor(host, { forceWebGL = false, motion = { reduced: false }, onLost = null } = {}) {
+  constructor(host, { motion = { reduced: false }, onLost = null } = {}) {
     this.host = host;
     this.scope = createScope('engine');
-    this.forceWebGL = forceWebGL;
     this.motion = motion;
     this.onLost = onLost;
     this.scene = null;
@@ -33,52 +35,70 @@ export class Engine {
     this._up = new THREE.Vector3(0, 1, 0);
     this.lost = false;
     this.gen = 0;
+    this.initialized = false;
+    this.active = false;
     this.backgrounded = typeof document !== 'undefined' && document.hidden;
     this._loop = null;
     this._lastFrameMs = 0;
     this._pendingScene = null;
+    this._headlessRaf = false;
+  }
+
+  _syncLoop() {
+    if (this.scope.disposed || this.lost) return;
+    const shouldRun = this.active && !this.backgrounded;
+    if (this.renderer && this._loop) {
+      if (shouldRun) {
+        this._lastFrameMs = performance.now();
+        this.renderer.setAnimationLoop(this._loop);
+        if (this._pendingScene) {
+          const pending = this._pendingScene;
+          this._pendingScene = null;
+          void this.show(pending);
+        }
+      } else {
+        try { this.renderer.setAnimationLoop(null); } catch { /* ignore */ }
+      }
+    } else if (this.headless && shouldRun && !this._headlessRaf) {
+      this._startHeadlessLoop();
+    }
+  }
+
+  setActive(active) {
+    const next = Boolean(active);
+    if (this.active === next) return;
+    this.active = next;
+    this._syncLoop();
   }
 
   setBackgrounded(hidden) {
     const next = Boolean(hidden);
     if (this.backgrounded === next) return;
     this.backgrounded = next;
-    if (!this.renderer || this.scope.disposed) return;
-    if (next) {
-      // iOS kills WKWebView GPUProcess immediately if WebGL/Metal commands execute in background.
-      try { this.renderer.setAnimationLoop(null); } catch { /* ignore */ }
-    } else if (!this.lost && this._loop) {
-      this._lastFrameMs = performance.now();
-      this.renderer.setAnimationLoop(this._loop);
-      if (this._pendingScene) {
-        const pending = this._pendingScene;
-        this._pendingScene = null;
-        void this.show(pending);
-      }
-    }
+    this._syncLoop();
   }
 
   async init() {
-    // forceWebGL: the WebGL2 backend (required on iOS WKWebView to avoid Metal WebGPU GPUProcess crashes)
-    const useWebGL = this.forceWebGL || isIOSWebKit();
+    if (this.initialized) return;
     this.lowMemoryGpu = isIOSWebKit();
-    const r = new THREE.WebGPURenderer({
+    this.kioskBox = isKioskBox();
+    const r = new THREE.WebGLRenderer({
       antialias: !this.lowMemoryGpu,
-      forceWebGL: useWebGL,
-      powerPreference: this.lowMemoryGpu ? 'low-power' : 'default',
+      alpha: false,
+      stencil: false,
+      powerPreference: (this.lowMemoryGpu || this.kioskBox) ? 'low-power' : 'default',
     });
     r.setPixelRatio(this.pixelRatio());
     r.shadowMap.enabled = true;
-    r.shadowMap.type = this.lowMemoryGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    r.shadowMap.type = (this.lowMemoryGpu || this.kioskBox) ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;   // paper-cut palette is painted in final colours
-    await r.init();
     if (this.scope.disposed) { r.dispose(); throw new Error('engine disposed during init'); }
     this.renderer = r;
-    this.backend = r.backend && r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
-    this.post = this.lowMemoryGpu ? null : new THREE.PostProcessing(r);
+    this.backend = 'WebGL2';
+    this.initialized = true;
     this.host.appendChild(r.domElement);
 
-    // GPU device loss (WebGPU) or context loss (WebGL2): stop drawing and tell the app
     const lost = (info) => {
       if (this.lost) return;
       this.lost = true;
@@ -86,7 +106,6 @@ export class Engine {
       console.warn('graphics device lost', info);
       this.onLost?.(info);
     };
-    r.onDeviceLost = lost;
     this.scope.listen(r.domElement, 'webglcontextlost', (e) => { e.preventDefault(); lost(e); });
 
     // follow the host element (embedded pages resize without a window resize) and the DPR
@@ -114,39 +133,31 @@ export class Engine {
 
     this._lastFrameMs = performance.now();
     this._loop = (now) => {
-      if (this.backgrounded || (typeof document !== 'undefined' && document.hidden)) return;
+      if (!this.active || this.backgrounded || (typeof document !== 'undefined' && document.hidden)) return;
       const dt = Math.max(0, Math.min(0.05, (now - this._lastFrameMs) / 1000));   // rAF stamps can precede `last` on the first frame
       this._lastFrameMs = now;
       this.time += dt;
+      setWaterTime(this.time);
       if (this.onTick) this.onTick(dt, this.time);
       if (!this.scene || this.idle || this.lost) return;   // idle: the simple view covers the scene
       try {
-        if (this.postReady) this.post.render();
-        else r.render(this.scene, this.camera);
+        r.render(this.scene, this.camera);
       } catch (e) {
         console.error(e);
-        this.postReady = false;
       }
     };
-    if (!this.backgrounded) {
-      r.setAnimationLoop(this._loop);
-    }
     this.scope.add(() => r.setAnimationLoop(null));
+    this._syncLoop();
   }
 
-  // no GPU (init failed): no drawing, the simple view carries the exercise; the loop still ticks
-  initHeadless() {
-    this.headless = true;
-    this.backend = 'none';
-    this.idle = true;
-    this.surface = document.createElement('div');
-    this.surface.className = 'headless-surface';
-    this.host.appendChild(this.surface);
-    this.scope.add(() => this.surface.remove());
-    this.scope.listen(window, 'resize', () => this.resize());
-    this.resize();
+  _startHeadlessLoop() {
+    this._headlessRaf = true;
     let last = performance.now();
     const loop = (now) => {
+      if (!this.active || this.backgrounded || this.scope.disposed) {
+        this._headlessRaf = false;
+        return;
+      }
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       this.time += dt;
@@ -156,11 +167,27 @@ export class Engine {
     this.scope.raf(loop);
   }
 
+  // no GPU (init failed): no drawing, the simple view carries the exercise; the loop still ticks while active
+  initHeadless() {
+    if (this.initialized) return;
+    this.headless = true;
+    this.initialized = true;
+    this.backend = 'none';
+    this.idle = true;
+    this.surface = document.createElement('div');
+    this.surface.className = 'headless-surface';
+    this.host.appendChild(this.surface);
+    this.scope.add(() => this.surface.remove());
+    this.scope.listen(window, 'resize', () => this.resize());
+    this.resize();
+    this._syncLoop();
+  }
+
   // the element the patient drags on in manual mode
   get canvas() { return this.renderer?.domElement || this.surface; }
 
   pixelRatio() {
-    const cap = this.lowMemoryGpu ? 1.0 : 1.75;
+    const cap = this.lowMemoryGpu ? 1.0 : this.kioskBox ? 1.25 : 1.5;
     return Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1, cap);
   }
 
@@ -248,42 +275,24 @@ export class Engine {
     return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, behind: p.z > 1 };
   }
 
-  disposePost() {
-    try { this._pass?.dispose?.(); } catch { /* already released */ }
-    try { this._bloom?.dispose?.(); } catch { /* already released */ }
-    this._pass = this._bloom = null;
-    this.postReady = false;
-  }
-
   async show(scene) {
     const gen = ++this.gen;
     if (!this.renderer) { this.scene = scene; return; }
-    this.scene = null;   // don't draw while pipelines are still compiling
-    this.disposePost();
+    this.scene = null;   // don't draw while shaders are compiling
     if (this.backgrounded || (typeof document !== 'undefined' && document.hidden)) {
       this._pendingScene = scene;
       return;
     }
     this._pendingScene = null;
-    try { await this.renderer.compileAsync(scene, this.camera); } catch (e) { /* first frame compiles anyway */ }
+    try {
+      if (typeof this.renderer.compileAsync === 'function') {
+        await this.renderer.compileAsync(scene, this.camera);
+      } else {
+        this.renderer.compile(scene, this.camera);
+      }
+    } catch { /* first frame compiles anyway */ }
     // cleared (game closed) or superseded while compiling: never resurrect that scene
     if (this.scope.disposed || gen !== this.gen) return;
-    if (this.post) {
-      try {
-        const sp = pass(scene, this.camera);
-        const col = sp.getTextureNode('output');
-        const glow = bloom(col, 0.32, 0.5, 0.9);
-        const vignette = smoothstep(0.95, 0.3, screenUV.sub(0.5).length()).mul(0.12).add(0.88);
-        this.post.outputNode = col.add(glow).mul(vignette);
-        this.post.needsUpdate = true;
-        this._pass = sp;
-        this._bloom = glow;
-        this.postReady = true;
-      } catch (e) {
-        console.warn('post-processing off', e);
-        this.disposePost();
-      }
-    }
     this.scene = scene;
   }
 
@@ -293,7 +302,7 @@ export class Engine {
     if (this._pendingScene === scene || scene === this.scene) this._pendingScene = null;
     if (!scene) return;
     this.gen++;
-    if (this.scene === scene) { this.scene = null; this.disposePost(); }
+    if (this.scene === scene) this.scene = null;
     const geos = new Set(), mats = new Set(), texs = new Set();
     scene.traverse((o) => {
       if (o.geometry) geos.add(o.geometry);
@@ -311,9 +320,9 @@ export class Engine {
   }
 
   dispose() {
+    this.active = false;
     this.scope.dispose();
     this.clear();
-    this.disposePost();
     try { this.renderer?.dispose(); } catch { /* already released */ }
     this.renderer?.domElement.remove();
     this.renderer = null;

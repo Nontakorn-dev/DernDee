@@ -37,6 +37,18 @@ export class GameApp {
   }
 
   async init() {
+    if (this.scope.disposed) return;
+    this.engine.onTick = (dt) => { if (this.runner && (this.state === 'running' || this.state === 'opening')) this.runner.tick(dt); };
+    this.hub.render();
+    this.hub.setSensors(this.sensors.summary());
+    this.el.querySelector('.boot')?.classList.add('gone');
+    this.state = 'hub';
+    const id = this.deepLink === 'hash' ? decodeURIComponent(location.hash.slice(1)) : '';
+    if (id && this.games.some((g) => g.id === id)) this.request({ type: 'open', id });
+  }
+
+  async ensureEngine() {
+    if (this.engine.initialized || this.scope.disposed) return;
     try {
       await this.engine.init();
     } catch (e) {
@@ -46,15 +58,10 @@ export class GameApp {
       this.notice('อุปกรณ์นี้แสดงฉากเกม 3 มิติไม่ได้ จึงใช้แบบเรียบง่ายแทน ฝึกและบันทึกผลได้ตามปกติ');
     }
     if (this.scope.disposed) return;
-    this.robot = createRobotStageProvider(this.engine.backend, this.assetBase);
-    this.scope.add(() => this.robot.dispose());
-    this.engine.onTick = (dt) => { if (this.runner && (this.state === 'running' || this.state === 'opening')) this.runner.tick(dt); };
-    this.hub.render();
-    this.hub.setSensors(this.sensors.summary());
-    this.el.querySelector('.boot')?.classList.add('gone');
-    this.state = 'hub';
-    const id = this.deepLink === 'hash' ? decodeURIComponent(location.hash.slice(1)) : '';
-    if (id && this.games.some((g) => g.id === id)) this.request({ type: 'open', id });
+    if (!this.robot) {
+      this.robot = createRobotStageProvider(this.engine.backend, this.assetBase);
+      this.scope.add(() => this.robot.dispose());
+    }
   }
 
   notice(text) {
@@ -102,6 +109,9 @@ export class GameApp {
     if (this.runner) this.close();
     this.state = 'opening';
     this.hub.hide();
+    await this.ensureEngine();
+    if (this.scope.disposed) return;
+    this.engine.setActive(true);
     const runScope = this.scope.child('run:' + id);
     const r = new Runner(this.engine, this.hud, spec, {
       level: level ?? progress.level(id),
@@ -135,6 +145,7 @@ export class GameApp {
       r.exit();
     }
     this.stopStream();
+    this.engine.setActive(false);
     this.stageEl.classList.remove('on');
     if (this.state !== 'hub' || r) this.hub.show();
     if (this.deepLink === 'hash' && location.hash) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* sandboxed frame */ } }

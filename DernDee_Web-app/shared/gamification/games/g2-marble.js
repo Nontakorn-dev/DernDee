@@ -1,7 +1,6 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { V, ball, cylBetween, Track, mat, basic, halo, damp, clamp, ease, easeOutBack, rand } from '../core/kit.js';
-import { positionLocal, sin, time, vec3 } from 'three/tsl';
+import { V, ball, cylBetween, Track, mat, basic, halo, damp, clamp, ease, easeOutBack, rand, waterMaterial } from '../core/kit.js';
 import { SEATED } from '../core/body.js';
 import { pc, sec, score3 } from './common.js';
 import { leanVector } from '../core/signals.js';
@@ -353,10 +352,9 @@ export default {
       scene.add(m);
       return t;
     });
-    const waterMat = new THREE.MeshStandardNodeMaterial({ color: 0x7fd6d2, roughness: 0.14, metalness: 0.0, transparent: true, opacity: 0.3 });
-    waterMat.positionNode = positionLocal.add(vec3(0, 0, sin(positionLocal.x.mul(2.2).add(time.mul(1.1))).mul(sin(positionLocal.y.mul(1.7).add(time.mul(0.7)))).mul(0.012)));
+    const waterMat = waterMaterial(0x7fd6d2, 0.3, { roughness: 0.14, metalness: 0.0, amp: 0.012, freqX: 2.2, freqY: 1.7, speedX: 1.1, speedY: 0.7 });
     waterMat.depthWrite = false;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(POND_W, POND_D, 90, 66), waterMat);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(POND_W, POND_D, 44, 32), waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.y = SURF;
     water.renderOrder = 1;

@@ -1,7 +1,9 @@
-import * as THREE from 'three/webgpu';
-import { mix, screenUV, smoothstep, positionLocal, sin, time, vec3, uniform, uv, float } from 'three/tsl';
+import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Tweens } from './tweens.js';
+
+export const waterTime = { value: 0 };
+export function setWaterTime(t) { waterTime.value = t; }
 
 // Hero-object palette. Scenery colours live in each game's backdrop.
 export const C = {
@@ -281,9 +283,35 @@ export function layerOutlines(Lc, x0 = -8, x1 = 8) {
 export function createScene(cfg) {
   resetMaterials();
   const scene = new THREE.Scene();
-  const sky = cfg.sky.map((h) => uniform(new THREE.Color(h)));
-  const y = screenUV.y.oneMinus();
-  scene.backgroundNode = mix(mix(sky[2], sky[1], smoothstep(0.0, 0.5, y)), sky[0], smoothstep(0.45, 1.0, y));
+  const sky = cfg.sky.map((h) => ({ value: new THREE.Color(h) }));
+  const skyMat = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { uSky0: sky[0], uSky1: sky[1], uSky2: sky[2] },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.9999, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSky0;
+      uniform vec3 uSky1;
+      uniform vec3 uSky2;
+      varying vec2 vUv;
+      void main() {
+        float y = vUv.y;
+        vec3 col = mix(mix(uSky2, uSky1, smoothstep(0.0, 0.5, y)), uSky0, smoothstep(0.45, 1.0, y));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyMat);
+  skyMesh.frustumCulled = false;
+  skyMesh.renderOrder = -1000;
+  scene.add(skyMesh);
   scene.environment = envTexture(cfg.sky, cfg.ground ?? cfg.sky[2]);
   scene.environmentIntensity = cfg.env ?? 0.55;
 
@@ -296,7 +324,7 @@ export function createScene(cfg) {
   const key = new THREE.DirectionalLight(L.key ?? 0xfff2df, L.keyI ?? 1.7);
   key.position.set(...(L.dir ?? [-4, 7, 7]));
   key.castShadow = true;
-  const shadowSize = isIOS ? 512 : 2048;
+  const shadowSize = isIOS ? 512 : 1024;
   key.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -3, near: 1, far: 30 });
   key.shadow.bias = -0.0004;
@@ -339,9 +367,36 @@ export function createScene(cfg) {
     const shapes = [ridge, ...fringe(Lc)];
     (Lc.deco || []).forEach(([kind, x, s = 1]) => shapes.push(...DECO[kind](x, ridgeY(Lc, x), s)));
     // soft mist pooling at the foot of each layer gives the painted depth
-    const top = uniform(new THREE.Color(Lc.color)), haze = uniform(new THREE.Color(Lc.haze ?? cfg.sky[2]));
-    const lm = new THREE.MeshBasicNodeMaterial();
-    lm.colorNode = mix(top, haze, smoothstep(Lc.y - (Lc.mist ?? 1.5), Lc.y - 0.05, positionLocal.y).oneMinus().mul(Lc.mistAmt ?? 0.55));
+    const top = { value: new THREE.Color(Lc.color) }, haze = { value: new THREE.Color(Lc.haze ?? cfg.sky[2]) };
+    const lm = new THREE.ShaderMaterial({
+      uniforms: {
+        uTop: top,
+        uHaze: haze,
+        uEdge0: { value: Lc.y - (Lc.mist ?? 1.5) },
+        uEdge1: { value: Lc.y - 0.05 },
+        uMistAmt: { value: Lc.mistAmt ?? 0.55 },
+      },
+      vertexShader: /* glsl */ `
+        varying float vLocalY;
+        void main() {
+          vLocalY = position.y;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTop;
+        uniform vec3 uHaze;
+        uniform float uEdge0;
+        uniform float uEdge1;
+        uniform float uMistAmt;
+        varying float vLocalY;
+        void main() {
+          float k = (1.0 - smoothstep(uEdge0, uEdge1, vLocalY)) * uMistAmt;
+          gl_FragColor = vec4(mix(uTop, uHaze, k), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
     const m = new THREE.Mesh(new THREE.ShapeGeometry(shapes, 8), lm);
     m.userData = { top, haze };
     m.position.z = Lc.z;
@@ -467,12 +522,32 @@ export class Track {
     scene.add(this.g);
 
     const pts = Array.from({ length: samples + 1 }, (_, i) => at(i / samples));
-    this.prog = uniform(0);
-    this.railK = uniform(1);
-    const rm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    const lit = smoothstep(this.prog.sub(0.004), this.prog.add(0.004), uv().x).oneMinus();   // 1 behind the object
-    rm.colorNode = mix(vec3(1, 1, 1), vec3(1, 0.96, 0.86), lit);
-    rm.opacityNode = mix(float(0.26), float(0.92), lit).mul(this.railK);
+    this.prog = { value: 0 };
+    this.railK = { value: 1 };
+    const rm = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uProg: this.prog, uRailK: this.railK },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uProg;
+        uniform float uRailK;
+        varying vec2 vUv;
+        void main() {
+          float lit = 1.0 - smoothstep(uProg - 0.004, uProg + 0.004, vUv.x);
+          vec3 col = mix(vec3(1.0, 1.0, 1.0), vec3(1.0, 0.96, 0.86), lit);
+          float alpha = mix(0.26, 0.92, lit) * uRailK;
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
     this.railMat = rm;
     this.rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), samples * 2, rail, 8, false), rm);
     this.rail.renderOrder = 3;
@@ -604,12 +679,20 @@ export class Ripples {
 export { Tweens };
 
 // ---------- shared props ----------
-export function waterMaterial(hex = C.water, opacity = 0.92) {
-  const m = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: 0.12, metalness: 0.05 });
-  const p = positionLocal;
-  m.positionNode = p.add(vec3(0, 0, sin(p.x.mul(2.6).add(time.mul(1.2))).mul(sin(p.y.mul(1.9).add(time.mul(0.8)))).mul(0.02)));
+export function waterMaterial(hex = C.water, opacity = 0.92, { roughness = 0.12, metalness = 0.05, amp = 0.02, freqX = 2.6, freqY = 1.9, speedX = 1.2, speedY = 0.8 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
   m.transparent = opacity < 1;
   m.opacity = opacity;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = waterTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uWaterTime;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\ntransformed.z += sin(position.x * ${freqX.toFixed(2)} + uWaterTime * ${speedX.toFixed(2)}) * sin(position.y * ${freqY.toFixed(2)} + uWaterTime * ${speedY.toFixed(2)}) * ${amp.toFixed(4)};`,
+      );
+  };
+  m.customProgramCacheKey = () => `stepd-water-${amp}-${freqX}-${freqY}`;
   return m;
 }
 

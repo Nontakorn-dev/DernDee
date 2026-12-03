@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from 'three';
 import { createScene, Burst, Tweens, Ripples } from './kit.js';
 import { SimMotion, Manual, prefs } from './sensor.js';
 import { RepSession } from './session.js';
