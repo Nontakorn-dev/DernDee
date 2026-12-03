@@ -33,8 +33,10 @@ export function isCapacitorBleAvailable() {
   return Boolean(getCapBle());
 }
 
+// @capacitor-community/bluetooth-le v7 iOS `Conversion.swift:stringToData` requires contiguous
+// even-length hex with NO spaces (spaces trigger a native Swift `fatalError` crash!).
 function bytesToHex(bytes) {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
+  return Array.from(bytes, (b) => (Number(b) & 0xff).toString(16).padStart(2, '0')).join('');
 }
 
 function hexOrViewToUint8Array(value) {
@@ -331,11 +333,12 @@ export class CapacitorBleLink {
       if (generation !== this.generation || this.closed) return;
 
       if (typeof ble.addListener === 'function') {
-        const hData = await ble.addListener(`notification|${this.deviceId}|${SERVICE_UUID}|${DATA_UUID}`, (ev) => {
+        const svc = SERVICE_UUID.toLowerCase();
+        const hData = await ble.addListener(`notification|${this.deviceId}|${svc}|${DATA_UUID.toLowerCase()}`, (ev) => {
           if (generation === this.generation) this.onData?.(hexOrViewToUint8Array(ev?.value));
         });
         this._notifyHandles.push(hData);
-        const hStatus = await ble.addListener(`notification|${this.deviceId}|${SERVICE_UUID}|${STATUS_UUID}`, (ev) => {
+        const hStatus = await ble.addListener(`notification|${this.deviceId}|${svc}|${STATUS_UUID.toLowerCase()}`, (ev) => {
           if (generation === this.generation) this.onStatus?.(hexOrViewToUint8Array(ev?.value));
         });
         this._notifyHandles.push(hStatus);
@@ -431,6 +434,7 @@ export class CapacitorBleLink {
           this._pendingCoalesced.delete(opCode);
           payload = latest;
         }
+        if (!payload || !payload.length) return;
         const params = {
           deviceId: this.deviceId,
           service: SERVICE_UUID,

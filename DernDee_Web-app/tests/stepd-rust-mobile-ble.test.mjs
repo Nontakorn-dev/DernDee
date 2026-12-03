@@ -221,3 +221,38 @@ test('startCapacitorScan works with Capacitor Proxy objects without triggering .
     else globalThis.__STEPD_NATIVE__ = prev;
   }
 });
+
+test('CapacitorBleLink.write sends contiguous even-length hex (no spaces) for iOS v7 Conversion.swift', async () => {
+  const prev = globalThis.__STEPD_NATIVE__;
+  const writes = [];
+  const scope = createScope('cap-ble-write-test');
+  try {
+    const fakeBle = {
+      initialize: async () => {},
+      setDisplayStrings: async () => {},
+      addListener: async () => ({ remove: async () => {} }),
+      connect: async () => {},
+      getServices: async () => ({ services: [] }),
+      startNotifications: async () => {},
+      stopNotifications: async () => {},
+      disconnect: async () => {},
+      read: async () => ({ value: '64' }),
+      write: async (params) => { writes.push(params.value); },
+    };
+    globalThis.__STEPD_NATIVE__ = { platform: 'ios', BluetoothLe: fakeBle };
+
+    const link = new CapacitorBleLink({ id: 'mg24-ios-1', name: 'StepD-1' }, { scope });
+    await link.connect();
+    const ok = await link.write(new Uint8Array([0x05, 0x0a, 0xff, 0x00]));
+    assert.equal(ok, true);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0], '050aff00');
+    assert.match(writes[0], /^[0-9a-f]+$/);
+    assert.equal(writes[0].length % 2, 0);
+    link.close();
+  } finally {
+    scope.dispose();
+    if (prev === undefined) delete globalThis.__STEPD_NATIVE__;
+    else globalThis.__STEPD_NATIVE__ = prev;
+  }
+});
