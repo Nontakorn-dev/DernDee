@@ -2,48 +2,58 @@ import { I, GAME_ART, COIN } from './icons.js';
 import { progress, LEVELS, DAILY_GOAL } from '../core/progress.js';
 import { prefs } from '../core/sensor.js';
 import { sfx } from './sfx.js';
+import { getGameCopy, getUiText } from '../i18n.js';
 
-// Each game keeps its own tone within the blue-green theme, alternating greener and bluer so
-// neighbouring cards never look alike: [hue, saturation].
 const HUES = {
   watering: [148, 48], marble: [212, 62], sunrise: [176, 60], lantern: [234, 48], march: [134, 44],
   bell: [196, 70], mango: [160, 52], bridge: [222, 58], scale: [188, 64],
 };
 const tones = ([h, s]) => `--ac:hsl(${h} ${s}% 36%);--ac-deep:hsl(${h} ${s}% 26%);--ac-line:hsl(${h} ${s}% 78%);--ac-soft:hsl(${h} ${Math.min(s + 10, 90)}% 95%)`;
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 const fmt = (n) => n.toLocaleString('en-US');
 const RING = 2 * Math.PI * 26;
 
-// Home screen: greeting, today's goal and streak, points and sensors, then the host's activities
-// (e.g. Free Walk) and one card per game with its working muscle, posture, the kit it needs and its
-// three levels (ด่าน 1–3).
-//   activity = { id, name, action, blurb, chips: [], kit, cta, hue: [h, s], onOpen }
 export class Hub {
-  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '', activities = [] }) {
-    Object.assign(this, { root, games, onPick, onExit, onSensors, assetBase, patientName, activities });
+  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '', activities = [], language = 'en' }) {
+    Object.assign(this, { root, games, onPick, onExit, onSensors, assetBase, patientName, activities, language });
     this.scope = scope.child('hub');
     this.hideOff = null;
   }
 
+  greeting() {
+    const t = getUiText(this.language);
+    const h = new Date().getHours();
+    return h < 12 ? t.greetingMorning : h < 17 ? t.greetingAfternoon : t.greetingEvening;
+  }
+
   render() {
-    const exit = this.onExit ? `<button class="nav-back hub-exit" aria-label="กลับหน้าหลัก">${I.back}</button>` : '';
+    const t = getUiText(this.language);
+    const exit = this.onExit ? `<button class="nav-back hub-exit" aria-label="${t.backHome}">${I.back}</button>` : '';
     this.root.innerHTML = `
       <div class="hub-bar" role="banner">${exit}<img class="brand-logo" src="${this.assetBase}assets/stepd-logo.png" alt="StepD"><div class="spacer"></div>
-        <button class="sensor-pill demo" aria-label="เซนเซอร์"><i></i><span>ยังไม่ได้เชื่อมเซนเซอร์</span></button>
-        <button class="icon-btn hub-gear" aria-label="ตั้งค่า" aria-expanded="false">${I.gear}</button></div>
-      <div class="pop hub-pop" role="dialog" aria-label="ตั้งค่า" hidden><div class="pop-h">ตั้งค่า</div>
-        <div class="pop-sec"><span>รูปแบบการฝึก</span><div class="seg view-seg"><button data-v="game">แบบเกม</button><button data-v="simple">แบบเรียบง่าย</button></div>
-        <div class="hint">แบบเรียบง่าย: แสดงเฉพาะค่าที่วัดได้ ไม่มีฉากเกม</div></div></div>
+        <button class="sensor-pill demo" aria-label="${t.srcDevice}"><i></i><span>${t.connectSensor}</span></button>
+        <button class="icon-btn hub-gear" aria-label="${t.settings}" aria-expanded="false">${I.gear}</button></div>
+      <div class="pop hub-pop" role="dialog" aria-label="${t.settings}" hidden><div class="pop-h">${t.settings}</div>
+        <div class="pop-sec"><span>${t.viewMode}</span><div class="seg view-seg"><button data-v="game">${t.gameView}</button><button data-v="simple">${t.simpleView}</button></div>
+        <div class="hint">${t.simpleHint}</div></div></div>
       <main class="hub-inner">
         <section class="hub-head">
-          <div class="head-text"><span class="hello"></span><h1>เลือกท่าฝึกวันนี้</h1>
-            <p>แตะเลือกด่านที่ต้องการ แล้วกดปุ่มเริ่มฝึก</p></div>
-          <div class="head-stats">
-            <div class="goal" role="img"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="prg" cx="32" cy="32" r="26" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${RING.toFixed(1)}"/></svg>
-              <div class="goal-t"><b></b><small>วันนี้</small></div></div>
-            <div class="streak"><span class="flame" aria-hidden="true">${I.up}</span><div><b></b><small>วันติดต่อกัน</small></div></div>
-            <div class="points"><span class="coin">${COIN}</span>
-              <div class="pt-text"><span class="pt-k">แต้มสะสม</span><span class="pt-v"><b>0</b> แต้ม</span><span class="pt-today"></span></div></div>
+          <div class="head-text"><span class="hello"></span><h1>${t.hubTitle}</h1></div>
+          <div class="head-stats-card">
+            <div class="stat-col goal" role="img">
+              <div class="goal-ring">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="prg" cx="32" cy="32" r="26" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${RING.toFixed(1)}"/></svg>
+                <b class="goal-num">0/${DAILY_GOAL}</b>
+              </div>
+              <span class="stat-lbl">${t.today}</span>
+            </div>
+            <div class="stat-col streak">
+              <div class="stat-val-row"><span class="flame" aria-hidden="true">${I.up}</span><b>0</b></div>
+              <span class="stat-lbl">${t.streak}</span>
+            </div>
+            <div class="stat-col points">
+              <div class="stat-val-row"><span class="coin">${COIN}</span><b>0</b></div>
+              <span class="stat-lbl">${t.points}</span>
+            </div>
           </div>
         </section>
         <div class="game-list"></div>
@@ -57,54 +67,47 @@ export class Hub {
     if (offset) {
       const heading = document.createElement('h2');
       heading.className = 'list-h';
-      heading.textContent = `เกมฝึกกล้ามเนื้อ ${this.games.length} ท่า`;
+      heading.textContent = t.muscleHeading(this.games.length);
       list.append(heading);
     }
     this.games.forEach((spec, i) => {
+      const copy = getGameCopy(spec, this.language);
       const card = document.createElement('article');
       card.className = 'game';
       card.dataset.id = spec.id;
       card.style.cssText = tones(HUES[spec.id] || [176, 60]) + `;--i:${i + offset}`;
       card.innerHTML = `
-        <div class="g-icon"><span class="g-num">${String(i + 1).padStart(2, '0')}</span>${GAME_ART[spec.id] || ''}</div>
-        <div class="g-title"><span class="g-action">${spec.action}</span><h2>${spec.name}</h2></div>
+        <div class="g-icon">${GAME_ART[spec.id] || ''}</div>
+        <div class="g-title"><span class="g-action">${copy.action}</span><h2>${copy.name}</h2></div>
         <button class="cta g-start"></button>
-        <p class="g-blurb">${spec.blurb || spec.howto}</p>
-        <div class="g-chips"><span class="chip muscle">${spec.muscle?.th || ''}</span><span class="chip">${spec.posture || ''}</span></div>
-        <div class="g-levels" role="radiogroup" aria-label="เลือกด่าน">
-          ${Array.from({ length: LEVELS }, (_, l) => `<button role="radio" data-l="${l}"><span>ด่าน ${l + 1}</span><i class="lv-stars"></i></button>`).join('')}
+        <div class="g-levels" role="radiogroup" aria-label="${t.level(1)}">
+          ${Array.from({ length: LEVELS }, (_, l) => `<button role="radio" data-l="${l}"><span>${t.level(l + 1)}</span><i class="lv-stars"></i></button>`).join('')}
         </div>`;
       card.querySelectorAll('.g-levels button').forEach((b) => {
         b.onclick = () => { progress.setLevel(spec.id, +b.dataset.l); this.paintCard(card); };
       });
-      // the tap also unlocks audio, so the spoken how-to can play as the game opens
       card.querySelector('.g-start').onclick = () => { sfx.unlock(); this.onPick(spec.id, progress.level(spec.id)); };
       list.append(card);
     });
-    // the cards rise in once, on first paint only (not on every return to the hub)
     this.root.classList.add('first');
     this.scope.timeout(() => this.root.classList.remove('first'), 1200);
     this.refresh();
   }
 
-  // a host activity (not a game): same card look, no levels, opens through the host
   activityCard(a, i) {
+    const t = getUiText(this.language);
     const card = document.createElement('article');
     card.className = 'game activity';
     card.dataset.id = a.id;
     card.style.cssText = tones(a.hue || [148, 48]) + `;--i:${i}`;
-    const chips = (a.chips || []).map((c) => `<span class="chip">${c}</span>`).join('');
     card.innerHTML = `
       <div class="g-icon">${GAME_ART[a.id] || ''}</div>
       <div class="g-title"><span class="g-action">${a.action || ''}</span><h2>${a.name}</h2></div>
-      <button class="cta g-start">${I.play}${a.cta || 'เริ่ม'}</button>
-      <p class="g-blurb">${a.blurb || ''}</p>
-      <div class="g-chips">${chips}${a.kit ? `<span class="chip kit imu">${I.sensor}${a.kit}</span>` : ''}</div>`;
+      <button class="cta g-start">${I.play}${a.cta || t.start}</button>`;
     card.querySelector('.g-start').onclick = () => a.onOpen?.();
     return card;
   }
 
-  // settings: game scenes or the plain instrument view, remembered on this device
   settings() {
     const btn = this.root.querySelector('.hub-gear'), pop = this.root.querySelector('.hub-pop');
     const paint = () => pop.querySelectorAll('.view-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === prefs.view)));
@@ -123,8 +126,9 @@ export class Hub {
   }
 
   paintCard(card) {
+    const t = getUiText(this.language);
     const id = card.dataset.id, level = progress.level(id);
-    card.querySelector('.g-start').innerHTML = `${I.play}เริ่ม`;
+    card.querySelector('.g-start').innerHTML = `${I.play}${t.start}`;
     card.querySelectorAll('.g-levels button').forEach((b) => {
       const l = +b.dataset.l, stars = progress.levelStars(id, l);
       b.setAttribute('aria-checked', String(l === level));
@@ -135,33 +139,36 @@ export class Hub {
 
   setPatientName(name) {
     this.patientName = name || '';
+    const t = getUiText(this.language);
     const hello = this.root.querySelector('.hello');
-    if (hello) hello.textContent = greeting() + (this.patientName ? ` คุณ${this.patientName}` : '');
+    if (hello) hello.textContent = this.greeting() + (this.patientName ? `${t.namePrefix}${this.patientName}` : '');
   }
 
-  // sensor pill: { connected, lowestBattery, live }
   setSensors(s) {
     const pill = this.root.querySelector('.sensor-pill');
     if (!pill) return;
+    const t = getUiText(this.language);
     const n = s?.connected || 0;
     const warn = s?.fault || (s?.lowestBattery != null && s.lowestBattery < 20);
     pill.className = 'sensor-pill ' + (n ? (warn ? 'warn' : 'ok') : 'demo');
-    pill.querySelector('span').textContent = s?.fault === 'battery' ? 'แบตใกล้หมด'
-      : n ? `เชื่อมแล้ว ${n} ตัว${s.lowestBattery != null ? ` · ${s.lowestBattery}%` : ''}` : 'เชื่อมเซนเซอร์';
+    pill.querySelector('span').textContent = s?.fault === 'battery'
+      ? t.batteryLow
+      : n ? t.sensorConnected(n, s.lowestBattery) : t.connectSensor;
   }
 
-  // greeting, goal, streak, points and each card's level — re-read whenever the hub comes back
   refresh() {
+    const t = getUiText(this.language);
     const pts = progress.points(), last = progress.lastGame(), today = progress.today(), streak = progress.streak();
-    this.root.querySelector('.hello').textContent = greeting() + (this.patientName ? ` คุณ${this.patientName}` : '');
-    this.root.querySelector('.pt-v b').textContent = fmt(pts.total);
-    this.root.querySelector('.pt-today').innerHTML = `${I.up}วันนี้ +${fmt(pts.today)} แต้ม`;
+    this.root.querySelector('.hello').textContent = this.greeting() + (this.patientName ? `${t.namePrefix}${this.patientName}` : '');
+    const ptB = this.root.querySelector('.points b');
+    if (ptB) ptB.textContent = fmt(pts.total);
     const k = Math.min(1, today / DAILY_GOAL);
     this.root.querySelector('.goal .prg').setAttribute('stroke-dashoffset', (RING * (1 - k)).toFixed(1));
     this.root.querySelector('.goal').classList.toggle('met', today >= DAILY_GOAL);
-    this.root.querySelector('.goal').setAttribute('aria-label', `วันนี้ฝึกแล้ว ${today} จาก ${DAILY_GOAL} เกม`);
-    this.root.querySelector('.goal-t b').textContent = `${Math.min(today, 99)}/${DAILY_GOAL}`;
-    this.root.querySelector('.streak b').textContent = String(streak);
+    const goalNum = this.root.querySelector('.goal-num');
+    if (goalNum) goalNum.textContent = `${Math.min(today, 99)}/${DAILY_GOAL}`;
+    const streakB = this.root.querySelector('.streak b');
+    if (streakB) streakB.textContent = String(streak);
     this.root.querySelectorAll('.game:not(.activity)').forEach((card) => {
       card.classList.toggle('last', card.dataset.id === last);
       this.paintCard(card);
@@ -169,7 +176,7 @@ export class Hub {
   }
 
   hide() {
-    this.showOff?.();   // a pending "un-leave" from show() must not reveal the hub over the game
+    this.showOff?.();
     this.showOff = null;
     this.root.classList.add('leaving');
     this.hideOff?.();
@@ -177,7 +184,7 @@ export class Hub {
   }
 
   show() {
-    this.hideOff?.();   // a quick "back" must not be followed by a late hide
+    this.hideOff?.();
     this.hideOff = null;
     this.root.hidden = false;
     this.refresh();

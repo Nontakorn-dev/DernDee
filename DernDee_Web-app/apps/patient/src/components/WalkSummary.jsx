@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { COACH_MODES } from '@shared/coach/coachConfig.js';
 import { fetchCoachSessionRecap } from '@shared/coach/geminiCoachApi.js';
 import { fetchLatestPatientSession, fetchPatientSessionById } from '@shared/services/sessionService.js';
-import { formatAppDate, normalizeUserPreferences } from '@shared/services/userPreferences.js';
+import { formatAppDate } from '@shared/services/userPreferences.js';
 import { ArrowLeft, Footprints, Gauge, TrendingUp, Clock, Zap, MessageCircle, Inbox, Calendar } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 
@@ -59,8 +60,9 @@ const WalkSummary = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const [searchParams] = useSearchParams();
-    const { user, profile } = useUserAuth();
-    const preferences = normalizeUserPreferences(profile?.preferences);
+    const { user } = useUserAuth();
+    const language = useAppLanguage();
+    const isTh = language === 'th';
     const requestedSessionId = searchParams.get('sessionId') || location.state?.session?.id || null;
     const cameFromHistory = Boolean(searchParams.get('sessionId') || location.state?.session);
 
@@ -153,16 +155,16 @@ const WalkSummary = () => {
 
     const backPath = cameFromHistory ? '/history' : '/home';
     const dateLabel = useMemo(
-        () => formatAppDate(sessionData?.date, preferences.language),
-        [preferences.language, sessionData?.date],
+        () => formatAppDate(sessionData?.date, language),
+        [language, sessionData?.date],
     );
 
     if (loading) {
         return (
             <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดผลวิเคราะห์...</p>
+                    <div className="w-12 h-12 border-[3px] border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                    <p className="text-slate-600 text-[15px] font-medium">{isTh ? 'กำลังโหลดผลวิเคราะห์...' : 'Loading analysis...'}</p>
                 </div>
             </div>
         );
@@ -176,7 +178,7 @@ const WalkSummary = () => {
                         type="button"
                         onClick={() => navigate('/home')}
                         className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                        aria-label="กลับหน้าหลัก"
+                        aria-label={isTh ? 'กลับหน้าหลัก' : 'Back to Home'}
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
@@ -193,20 +195,24 @@ const WalkSummary = () => {
                 )}
 
                 {!sessionData ? (
-                    <div className="bg-white border-2 border-blue-100 rounded-2xl sm:rounded-3xl shadow-2xl p-8 sm:p-12">
+                    <div className="bg-white/95 ring-1 ring-slate-900/[0.05] rounded-[24px] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-8 sm:p-12">
                         <div className="flex flex-col items-center text-center">
-                            <div className="w-24 h-24 rounded-full bg-blue-100 border-4 border-white shadow-2xl flex items-center justify-center mb-6">
-                                <Inbox className="w-12 h-12 text-blue-600" />
+                            <div className="w-16 h-16 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-4">
+                                <Inbox className="w-8 h-8" />
                             </div>
-                            <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-3">ยังไม่มีข้อมูลการฝึก</h3>
-                            <p className="text-base text-gray-600 mb-6 max-w-md">
-                                เริ่มต้นการเดินเพื่อดูผลการวิเคราะห์และติดตามความก้าวหน้าของคุณ
+                            <h3 className="text-xl font-bold text-slate-900 mb-2">
+                                {isTh ? 'ยังไม่มีข้อมูลการฝึก' : 'No Walk Sessions Yet'}
+                            </h3>
+                            <p className="text-sm sm:text-base text-slate-500 mb-6 max-w-md">
+                                {isTh
+                                    ? 'เริ่มต้นการเดินเพื่อดูผลการวิเคราะห์และติดตามความก้าวหน้าของคุณ'
+                                    : 'Complete a walking session to see your gait analysis and progress.'}
                             </p>
                             <button
                                 onClick={() => navigate('/therapy')}
-                                className="px-8 py-3 rounded-2xl text-base font-bold bg-blue-600 hover:bg-blue-700 text-white"
+                                className="h-11 px-6 rounded-full text-[15px] font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
                             >
-                                เริ่มต้นการเดิน
+                                {isTh ? 'เริ่มต้นการเดิน' : 'Start Therapy'}
                             </button>
                         </div>
                     </div>

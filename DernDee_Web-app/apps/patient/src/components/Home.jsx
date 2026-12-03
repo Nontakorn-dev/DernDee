@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { fetchPatientDailyProgress } from '@shared/services/sessionService.js';
 import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
 import {
@@ -30,6 +31,8 @@ const Avatar = ({ src, name, initials }) => (
 
 const Home = () => {
     const { logOut, profile, refreshProfile, user } = useUserAuth();
+    const language = useAppLanguage();
+    const isTh = language === 'th';
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
     const connectedCount = useSensorSummary((summary) => summary.connected);
@@ -75,7 +78,7 @@ const Home = () => {
         }
     };
 
-    const displayName = profile?.full_name || user?.displayName || 'ผู้ใช้';
+    const displayName = profile?.full_name || user?.displayName || (isTh ? 'ผู้ใช้' : 'Patient');
     const avatarUrl = profile?.avatar_url || user?.photoURL;
     const initials = displayName
         .split(' ')
@@ -92,7 +95,9 @@ const Home = () => {
             <div className="stepd-page flex items-center justify-center">
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-9 h-9 border-[3px] border-sky-200 border-t-sky-600 rounded-full animate-spin" />
-                    <p className="text-[15px] font-medium text-slate-600">กำลังโหลด...</p>
+                    <p className="text-[15px] font-medium text-slate-600">
+                        {isTh ? 'กำลังโหลด...' : 'Loading...'}
+                    </p>
                 </div>
             </div>
         );
@@ -101,8 +106,10 @@ const Home = () => {
     const quickActions = [
         {
             key: 'sensor',
-            title: 'เซนเซอร์',
-            subtitle: isConnected ? `เชื่อมแล้ว ${connectedCount} ตัว` : 'แตะเพื่อเชื่อมต่อ',
+            title: isTh ? 'เซนเซอร์' : 'Sensors',
+            subtitle: isConnected
+                ? (isTh ? `เชื่อมแล้ว ${connectedCount} ตัว` : `${connectedCount} connected`)
+                : (isTh ? 'แตะเพื่อเชื่อมต่อ' : 'Tap to connect'),
             icon: Bluetooth,
             iconWrap: 'bg-sky-50 text-sky-600',
             subColor: isConnected ? 'text-emerald-600 font-medium' : 'text-slate-500',
@@ -111,8 +118,8 @@ const Home = () => {
         },
         {
             key: 'history',
-            title: 'ประวัติการฝึก',
-            subtitle: 'ดูย้อนหลัง',
+            title: isTh ? 'ประวัติการฝึก' : 'History',
+            subtitle: isTh ? 'ดูย้อนหลัง' : 'Past sessions',
             icon: Clock,
             iconWrap: 'bg-emerald-50 text-emerald-600',
             subColor: 'text-slate-500',
@@ -120,8 +127,8 @@ const Home = () => {
         },
         {
             key: 'analysis',
-            title: 'ผลวิเคราะห์เดิน',
-            subtitle: 'สรุปการเดินล่าสุด',
+            title: isTh ? 'ผลวิเคราะห์เดิน' : 'Gait Analysis',
+            subtitle: isTh ? 'สรุปการเดินล่าสุด' : 'Latest summary',
             icon: TrendingUp,
             iconWrap: 'bg-violet-50 text-violet-600',
             subColor: 'text-slate-500',
@@ -129,8 +136,8 @@ const Home = () => {
         },
         {
             key: 'telemedicine',
-            title: 'ปรึกษาแพทย์',
-            subtitle: 'แชทกับนักกายภาพ',
+            title: isTh ? 'ปรึกษาแพทย์' : 'Telemedicine',
+            subtitle: isTh ? 'แชทกับนักกายภาพ' : 'Message therapist',
             icon: Video,
             iconWrap: 'bg-amber-50 text-amber-600',
             subColor: 'text-slate-500',
@@ -146,7 +153,7 @@ const Home = () => {
                     <button
                         type="button"
                         className={`relative w-10 h-10 rounded-full text-slate-600 hover:bg-slate-100/80 flex items-center justify-center transition-colors ${tapClass}`}
-                        aria-label="การแจ้งเตือน"
+                        aria-label={isTh ? 'การแจ้งเตือน' : 'Notifications'}
                     >
                         <Bell className="w-[21px] h-[21px]" />
                         <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
@@ -155,12 +162,13 @@ const Home = () => {
             </header>
 
             <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 pt-4 pb-24 space-y-3.5 sm:space-y-4">
-                {/* Profile + Daily Walk */}
                 <section className="grid gap-3.5 lg:grid-cols-2">
                     <article className="rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 sm:p-5 flex items-center gap-3.5">
                         <Avatar src={avatarUrl} name={displayName} initials={initials} />
                         <div className="min-w-0 flex-1">
-                            <p className="text-xs font-medium text-slate-500">สวัสดีคุณ</p>
+                            <p className="text-xs font-medium text-slate-500">
+                                {isTh ? 'สวัสดีคุณ' : 'Welcome back'}
+                            </p>
                             <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate text-slate-900">
                                 {displayName}
                             </h1>
@@ -171,7 +179,7 @@ const Home = () => {
                             className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${tapClass}`}
                         >
                             <LogOut className="w-4 h-4" />
-                            ออก
+                            {isTh ? 'ออก' : 'Sign Out'}
                         </button>
                     </article>
 
@@ -181,10 +189,14 @@ const Home = () => {
                                 <Footprints className="w-5 h-5" aria-hidden="true" />
                             </div>
                             <div className="min-w-0 flex-1">
-                                <p className="text-xs font-medium text-slate-500">ก้าวเดินวันนี้</p>
+                                <p className="text-xs font-medium text-slate-500">
+                                    {isTh ? 'ก้าวเดินวันนี้' : 'Today’s Walk'}
+                                </p>
                                 <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight text-slate-900">
                                     {stepsProgress.current.toLocaleString()}
-                                    <span className="text-sm sm:text-base font-medium text-slate-400"> / {stepsProgress.target.toLocaleString()} ก้าว</span>
+                                    <span className="text-sm sm:text-base font-medium text-slate-400">
+                                        {' '}/ {stepsProgress.target.toLocaleString()} {isTh ? 'ก้าว' : 'steps'}
+                                    </span>
                                 </p>
                             </div>
                             <span className="text-sm font-semibold tabular-nums text-emerald-600">
@@ -197,7 +209,7 @@ const Home = () => {
                             aria-valuenow={stepsProgress.current}
                             aria-valuemin={0}
                             aria-valuemax={stepsProgress.target}
-                            aria-label="ก้าวเดินวันนี้"
+                            aria-label={isTh ? 'ก้าวเดินวันนี้' : 'Daily step goal'}
                         >
                             <div
                                 className="h-full rounded-full bg-emerald-500 transition-all duration-500"
@@ -207,14 +219,13 @@ const Home = () => {
                     </article>
                 </section>
 
-                {/* Hero Therapy Banner */}
                 <section className="relative overflow-hidden rounded-[26px] min-h-[168px] sm:min-h-[212px] bg-gradient-to-r from-[#2F7CF6] via-[#34A4F4] to-[#24C3B4] shadow-[0_10px_28px_rgba(37,99,235,0.20)] flex items-center">
                     <div className="relative z-10 w-full p-5 sm:p-7 pr-[38%] sm:pr-8 sm:max-w-[58%] text-left">
                         <h2 className="text-white text-[24px] sm:text-4xl font-bold tracking-tight leading-tight">
-                            กายภาพบำบัด
+                            {isTh ? 'กายภาพบำบัด' : 'Therapy'}
                         </h2>
                         <p className="text-white/90 text-sm sm:text-base mt-1 leading-snug">
-                            ฝึกเดินและบริหารกล้ามเนื้อ
+                            {isTh ? 'ฝึกเดินและบริหารกล้ามเนื้อ' : 'Walking & muscle rehab'}
                         </p>
                         <button
                             type="button"
@@ -222,7 +233,7 @@ const Home = () => {
                             onClick={() => navigate('/therapy')}
                         >
                             <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                            เริ่มฝึกเลย
+                            {isTh ? 'เริ่มฝึกเลย' : 'Start Therapy'}
                         </button>
                     </div>
                     {heroImage ? (
@@ -235,7 +246,6 @@ const Home = () => {
                     ) : null}
                 </section>
 
-                {/* Clean 2x2 Quick Actions */}
                 <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
                     {quickActions.map((action) => {
                         const Icon = action.icon;
@@ -264,9 +274,8 @@ const Home = () => {
                 </section>
             </main>
 
-            {/* Native iOS Frosted Tab Bar */}
             <nav
-                aria-label="เมนูหลัก"
+                aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'}
                 className="fixed inset-x-0 bottom-0 z-30 bg-white/88 backdrop-blur-xl border-t border-slate-900/[0.06] pb-[env(safe-area-inset-bottom,0px)]"
             >
                 <div className="mx-auto max-w-5xl grid grid-cols-3">
@@ -276,7 +285,7 @@ const Home = () => {
                         className={`h-[56px] flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-700 ${tapClass}`}
                     >
                         <User className="w-[21px] h-[21px]" />
-                        <span className="text-[11px] font-medium">โปรไฟล์</span>
+                        <span className="text-[11px] font-medium">{isTh ? 'โปรไฟล์' : 'Profile'}</span>
                     </button>
                     <button
                         type="button"
@@ -284,7 +293,7 @@ const Home = () => {
                         className={`h-[56px] flex flex-col items-center justify-center gap-0.5 text-blue-600 ${tapClass}`}
                     >
                         <HomeIcon className="w-[21px] h-[21px]" />
-                        <span className="text-[11px] font-semibold">หน้าหลัก</span>
+                        <span className="text-[11px] font-semibold">{isTh ? 'หน้าหลัก' : 'Home'}</span>
                     </button>
                     <button
                         type="button"
@@ -292,7 +301,7 @@ const Home = () => {
                         className={`h-[56px] flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-700 ${tapClass}`}
                     >
                         <Settings className="w-[21px] h-[21px]" />
-                        <span className="text-[11px] font-medium">ตั้งค่า</span>
+                        <span className="text-[11px] font-medium">{isTh ? 'ตั้งค่า' : 'Settings'}</span>
                     </button>
                 </div>
             </nav>

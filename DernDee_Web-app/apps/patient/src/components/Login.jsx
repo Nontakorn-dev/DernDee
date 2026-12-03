@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { isEmailConfirmationError, mapAuthError } from '@shared/auth/mapAuthError.js';
 import AuthBrandPanel from '@patient/components/AuthBrandPanel.jsx';
 import EmailOtpPanel from '@patient/components/EmailOtpPanel.jsx';
@@ -25,6 +26,7 @@ const GoogleMark = () => (
 const REMEMBER_EMAIL_KEY = 'derndee-remember-email';
 
 function Login() {
+    const isTh = useAppLanguage() === 'th';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [rememberMe, setRememberMe] = useState(false);
@@ -177,10 +179,10 @@ function Login() {
                     />
 
                     <section className="flex flex-col justify-center rounded-[32px] border-2 border-sky-200 bg-white p-6 shadow-[0_8px_28px_rgba(14,165,233,0.10)] sm:p-8 md:portrait:min-h-[40rem] md:portrait:px-10 md:portrait:py-14 lg:landscape:min-h-0 lg:landscape:rounded-none lg:landscape:border-0 lg:landscape:shadow-none lg:landscape:px-10 lg:landscape:py-9">
-                        <img src={stepdeeLogo} alt="StepDee" className="mb-5 h-11 object-contain lg:landscape:hidden" />
-                        <h2 className="text-3xl font-extrabold tracking-tight text-sky-950">เข้าสู่ระบบ</h2>
-                        <p className="mb-6 mt-1.5 text-base text-sky-900/75">
-                            ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ
+                        <img src={stepdeeLogo} alt="StepDee" className="mb-5 h-10 object-contain lg:landscape:hidden" />
+                        <h2 className="text-2xl font-bold tracking-tight text-sky-950">{isTh ? 'เข้าสู่ระบบ' : 'Sign In'}</h2>
+                        <p className="mb-6 mt-1 text-sm text-sky-900/70">
+                            {isTh ? 'ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ' : 'Sign in with Google or your email'}
                         </p>
 
                         {awaitingSignupOtp ? (

@@ -16,23 +16,32 @@ import {
 } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import { getSensorHub } from '@shared/sensor/sensorService.js';
-import { ASSIGNABLE_ROLES, ROLE_LABEL_TH } from '@shared/sensor/roles.js';
+import { ASSIGNABLE_ROLES, getRoleLabel } from '@shared/sensor/roles.js';
 import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 
-const STATE_STYLE = {
-    connected: { text: 'เชื่อมต่อแล้ว', className: 'bg-emerald-50 text-emerald-700' },
-    connecting: { text: 'กำลังเชื่อมต่อ…', className: 'bg-sky-50 text-sky-700' },
-    reconnecting: { text: 'เชื่อมต่อใหม่…', className: 'bg-amber-50 text-amber-700' },
-    idle: { text: 'รอเชื่อมต่อ', className: 'bg-slate-100 text-slate-600' },
-};
+function getStateMeta(state, isTh) {
+    const styles = {
+        connected: { text: isTh ? 'เชื่อมต่อแล้ว' : 'Connected', className: 'bg-emerald-50 text-emerald-700' },
+        connecting: { text: isTh ? 'กำลังเชื่อมต่อ…' : 'Connecting…', className: 'bg-sky-50 text-sky-700' },
+        reconnecting: { text: isTh ? 'เชื่อมต่อใหม่…' : 'Reconnecting…', className: 'bg-amber-50 text-amber-700' },
+        idle: { text: isTh ? 'รอเชื่อมต่อ' : 'Standby', className: 'bg-slate-100 text-slate-600' },
+    };
+    return styles[state] || styles.idle;
+}
 
-const FAULT_TEXT = {
-    battery: 'แบตเตอรี่ต่ำ กรุณาชาร์จเซนเซอร์',
-    imu: 'เซนเซอร์ขัดข้อง ลองปิดแล้วเปิดใหม่',
-};
+function getFaultText(fault, isTh) {
+    if (fault === 'battery') {
+        return isTh ? 'แบตเตอรี่ต่ำ กรุณาชาร์จเซนเซอร์' : 'Low battery — please charge the sensor';
+    }
+    if (fault === 'imu') {
+        return isTh ? 'เซนเซอร์ขัดข้อง ลองปิดแล้วเปิดใหม่' : 'Sensor error — try turning it off and on again';
+    }
+    return '';
+}
 
-function SensorCard({ node, onRole, onIdentify, onRemove }) {
-    const state = STATE_STYLE[node.state] || STATE_STYLE.idle;
+function SensorCard({ node, isTh, language, onRole, onIdentify, onRemove }) {
+    const state = getStateMeta(node.state, isTh);
     const connecting = node.state === 'connecting' || node.state === 'reconnecting';
     const isBoxNode = node.transport === 'stepd-box';
     return (
@@ -42,7 +51,7 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                     <p className="text-[17px] font-semibold text-slate-900 truncate">{node.name}</p>
                     <span className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${state.className}`}>
                         {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        {node.live && !connecting && <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label="กำลังส่งข้อมูล" />}
+                        {node.live && !connecting && <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label={isTh ? 'กำลังส่งข้อมูล' : 'Streaming'} />}
                         {state.text}
                     </span>
                 </div>
@@ -51,8 +60,8 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                         type="button"
                         onClick={() => onRemove(node.id)}
                         className="w-9 h-9 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 transition-colors"
-                        title="ลบเซนเซอร์"
-                        aria-label="ลบเซนเซอร์"
+                        title={isTh ? 'ลบเซนเซอร์' : 'Remove sensor'}
+                        aria-label={isTh ? 'ลบเซนเซอร์' : 'Remove sensor'}
                     >
                         <Trash2 className="w-[18px] h-[18px]" />
                     </button>
@@ -60,7 +69,7 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
             </div>
 
             <label className="block text-xs font-medium text-slate-500 mb-1.5" htmlFor={`role-${node.id}`}>
-                ตำแหน่งที่ติด
+                {isTh ? 'ตำแหน่งที่ติด' : 'Sensor Placement'}
             </label>
             <select
                 id={`role-${node.id}`}
@@ -68,9 +77,9 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                 onChange={(event) => onRole(node.id, event.target.value || null)}
                 className="w-full h-11 rounded-xl border border-slate-200/90 bg-slate-50 px-3.5 text-[15px] font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
             >
-                <option value="">— เลือกตำแหน่ง —</option>
+                <option value="">{isTh ? '— เลือกตำแหน่ง —' : '— Select placement —'}</option>
                 {ASSIGNABLE_ROLES.map((role) => (
-                    <option key={role} value={role}>{ROLE_LABEL_TH[role]}</option>
+                    <option key={role} value={role}>{getRoleLabel(role, language)}</option>
                 ))}
             </select>
 
@@ -86,13 +95,13 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                     disabled={node.state !== 'connected'}
                     className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-40 transition-colors"
                 >
-                    <Radio className="w-3.5 h-3.5" /> กะพริบไฟ
+                    <Radio className="w-3.5 h-3.5" /> {isTh ? 'กะพริบไฟ' : 'Blink LED'}
                 </button>
             </div>
 
             {node.fault && (
                 <p className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0" /> {FAULT_TEXT[node.fault]}
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" /> {getFaultText(node.fault, isTh)}
                 </p>
             )}
         </div>
@@ -102,6 +111,8 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
 const DeviceConnection = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const language = useAppLanguage();
+    const isTh = language === 'th';
     const returnTo = location.state?.returnTo || '/home';
     const hub = getSensorHub();
     const summary = useSensorSummary();
@@ -111,7 +122,6 @@ const DeviceConnection = () => {
     const [pairing, setPairing] = useState(false);
     const [error, setError] = useState('');
 
-    // Native Bluetooth scanner modal for iOS / iPadOS app
     const [scanOpen, setScanOpen] = useState(false);
     const [scanning, setScanning] = useState(false);
     const [scanError, setScanError] = useState('');
@@ -138,7 +148,7 @@ const DeviceConnection = () => {
             });
         } catch (scanErr) {
             setScanning(false);
-            setScanError(String(scanErr?.message || scanErr || 'ค้นหาเซนเซอร์ไม่สำเร็จ ลองอีกครั้ง'));
+            setScanError(String(scanErr?.message || scanErr || (isTh ? 'ค้นหาเซนเซอร์ไม่สำเร็จ ลองอีกครั้ง' : 'Could not scan for sensors. Try again.')));
         }
     };
 
@@ -157,7 +167,7 @@ const DeviceConnection = () => {
             await closeNativeScan();
             await hub.connectNativeDevice(dev);
         } catch (err) {
-            setError(String(err?.message || err || 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง'));
+            setError(String(err?.message || err || (isTh ? 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง' : 'Connection failed. Please try again.')));
         }
     };
 
@@ -174,7 +184,7 @@ const DeviceConnection = () => {
         } catch (pairError) {
             const msg = String(pairError?.message || '');
             const cancelled = pairError?.name === 'NotFoundError' || /cancel/i.test(msg);
-            if (!cancelled) setError(msg || 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง');
+            if (!cancelled) setError(msg || (isTh ? 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง' : 'Connection failed. Please try again.'));
         } finally {
             setPairing(false);
         }
@@ -188,7 +198,7 @@ const DeviceConnection = () => {
                         type="button"
                         onClick={() => navigate(returnTo)}
                         className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                        aria-label="ย้อนกลับ"
+                        aria-label={isTh ? 'ย้อนกลับ' : 'Back'}
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
@@ -201,10 +211,12 @@ const DeviceConnection = () => {
                 <div className="flex items-center justify-between gap-3">
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                            เซนเซอร์ StepD
+                            {isTh ? 'เซนเซอร์ StepD' : 'StepD Sensors'}
                         </h1>
                         <p className="text-sm text-slate-500 mt-0.5">
-                            เชื่อมต่อแล้ว {summary.connected} จาก {summary.nodes.length} ตัว
+                            {isTh
+                                ? `เชื่อมต่อแล้ว ${summary.connected} จาก ${summary.nodes.length} ตัว`
+                                : `${summary.connected} of ${summary.nodes.length} connected`}
                         </p>
                     </div>
                     <button
@@ -214,7 +226,7 @@ const DeviceConnection = () => {
                         className="h-11 inline-flex items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all shrink-0"
                     >
                         {pairing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                        เพิ่มเซนเซอร์
+                        {isTh ? 'เพิ่มเซนเซอร์' : 'Add Sensor'}
                     </button>
                 </div>
 
@@ -234,9 +246,11 @@ const DeviceConnection = () => {
                         <div className="w-12 h-12 mx-auto rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3">
                             <Bluetooth className="w-6 h-6" />
                         </div>
-                        <p className="text-base font-semibold text-slate-900">ยังไม่มีเซนเซอร์</p>
+                        <p className="text-base font-semibold text-slate-900">
+                            {isTh ? 'ยังไม่มีเซนเซอร์' : 'No sensors yet'}
+                        </p>
                         <p className="text-sm text-slate-500 mt-1">
-                            เปิดสวิตช์เซนเซอร์ แล้วแตะ “เพิ่มเซนเซอร์”
+                            {isTh ? 'เปิดสวิตช์เซนเซอร์ แล้วแตะ “เพิ่มเซนเซอร์”' : 'Turn on your sensor and tap “Add Sensor”'}
                         </p>
                     </div>
                 ) : (
@@ -245,6 +259,8 @@ const DeviceConnection = () => {
                             <SensorCard
                                 key={node.id}
                                 node={node}
+                                isTh={isTh}
+                                language={language}
                                 onRole={hub.setRole}
                                 onIdentify={hub.identify}
                                 onRemove={hub.remove}
@@ -260,26 +276,27 @@ const DeviceConnection = () => {
                             onClick={() => navigate(returnTo === '/home' ? '/therapy' : returnTo)}
                             className="w-full sm:w-auto h-12 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 text-[15px] font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition-all"
                         >
-                            ไปฝึกต่อ <ArrowRight className="w-4 h-4" />
+                            {isTh ? 'ไปฝึกต่อ' : 'Continue to Therapy'} <ArrowRight className="w-4 h-4" />
                         </button>
                     </div>
                 )}
             </main>
 
-            {/* Native Bluetooth scanner sheet */}
             {scanOpen && (
                 <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     <div className="w-full max-w-md rounded-[26px] bg-white shadow-2xl p-5 max-h-[80vh] flex flex-col">
                         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
                             <div className="flex items-center gap-2">
                                 <Bluetooth className="w-5 h-5 text-blue-600" />
-                                <h2 className="text-[17px] font-bold text-slate-900">เลือกเซนเซอร์ StepD</h2>
+                                <h2 className="text-[17px] font-bold text-slate-900">
+                                    {isTh ? 'เลือกเซนเซอร์ StepD' : 'Select StepD Sensor'}
+                                </h2>
                             </div>
                             <button
                                 type="button"
                                 onClick={closeNativeScan}
                                 className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center"
-                                aria-label="ปิด"
+                                aria-label={isTh ? 'ปิด' : 'Close'}
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -288,14 +305,14 @@ const DeviceConnection = () => {
                         <div className="mt-3 flex items-center justify-between gap-2 text-sm">
                             <div className="flex items-center gap-2 font-medium text-blue-600">
                                 {scanning && <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />}
-                                <span>{scanning ? 'กำลังค้นหา…' : 'พร้อมค้นหา'}</span>
+                                <span>{scanning ? (isTh ? 'กำลังค้นหา…' : 'Scanning…') : (isTh ? 'พร้อมค้นหา' : 'Ready to scan')}</span>
                             </div>
                             <button
                                 type="button"
                                 onClick={runNativeScan}
                                 className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
                             >
-                                <RefreshCw className="w-3.5 h-3.5" /> ค้นหาใหม่
+                                <RefreshCw className="w-3.5 h-3.5" /> {isTh ? 'ค้นหาใหม่' : 'Rescan'}
                             </button>
                         </div>
 
@@ -310,7 +327,7 @@ const DeviceConnection = () => {
                                     onClick={() => hub.openNativeSettings()}
                                     className="mt-2.5 h-9 inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-semibold text-white"
                                 >
-                                    <Settings className="w-3.5 h-3.5" /> เปิดตั้งค่าบลูทูธ
+                                    <Settings className="w-3.5 h-3.5" /> {isTh ? 'เปิดตั้งค่าบลูทูธ' : 'Open Bluetooth Settings'}
                                 </button>
                             </div>
                         )}
@@ -318,7 +335,7 @@ const DeviceConnection = () => {
                         <div className="mt-3.5 flex-1 overflow-y-auto space-y-2 min-h-[140px]">
                             {foundDevices.length === 0 ? (
                                 <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">
-                                    เปิดสวิตช์เซนเซอร์ใกล้ๆ เครื่อง แล้วรอสักครู่…
+                                    {isTh ? 'เปิดสวิตช์เซนเซอร์ใกล้ๆ เครื่อง แล้วรอสักครู่…' : 'Turn on your StepD sensor nearby and wait a moment…'}
                                 </div>
                             ) : (
                                 foundDevices.map((dev) => (
@@ -330,7 +347,7 @@ const DeviceConnection = () => {
                                     >
                                         <p className="text-[15px] font-semibold text-slate-900 truncate">{dev.name}</p>
                                         <span className="shrink-0 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white">
-                                            เชื่อมต่อ
+                                            {isTh ? 'เชื่อมต่อ' : 'Connect'}
                                         </span>
                                     </button>
                                 ))

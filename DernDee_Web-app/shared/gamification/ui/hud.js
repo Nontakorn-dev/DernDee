@@ -4,6 +4,7 @@ import { voiceGuide } from './voice.js';
 import { drawPicto } from './pictogram.js';
 import { SimpleView } from './simple.js';
 import { prefs } from '../core/sensor.js';
+import { getGameCopy, getUiText, translateCue } from '../i18n.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pct = (min, max, v) => Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
@@ -20,7 +21,6 @@ export const SAVE_TEXT = {
   saving: 'กำลังบันทึก…', synced: 'บันทึกแล้ว', queued: 'รอส่งเมื่อมีอินเทอร์เน็ต', 'pending-online': 'รอส่งเมื่อมีอินเทอร์เน็ต',
   demo: 'โหมดสาธิต ไม่บันทึก', local: 'บันทึกในเครื่องนี้', error: 'บันทึกไม่สำเร็จ ลองอีกครั้งภายหลัง',
 };
-const SOURCE_TEXT = { device: 'เซนเซอร์', sim: 'สัญญาณจำลอง', manual: 'ควบคุมเอง' };
 // shown on the sensor card (display only, never spoken)
 export const SENSOR_NOTE = {
   settling: 'กลับท่าเริ่มต้นและอยู่นิ่ง',
@@ -34,10 +34,11 @@ export const SENSOR_NOTE = {
 // trace sit in the settings popover so the patient sees a clean screen. Everything the HUD starts
 // (timers, frames, listeners, animations) belongs to the run scope given to mount().
 export class Hud {
-  constructor(root, { assetBase = '', motion = { reduced: false } } = {}) {
+  constructor(root, { assetBase = '', motion = { reduced: false }, language = 'en' } = {}) {
     this.root = root;
     this.assetBase = assetBase;
     this.motion = motion;
+    this.language = language;
     this.score = 0;
     this.done = 0;
   }
@@ -85,14 +86,20 @@ export class Hud {
     pause.onclick = () => this.pauseCard('pause');
     bar.append(back, logo, this.repBadge, h('div', 'spacer'), this.srcChip, gear, pause);
 
+    const t = getUiText(this.language);
+    const copy = getGameCopy(spec, this.language);
+    this.copy = copy;
     const stats = h('div', 'stats');
     this.progEl = h('section', 'stat stat-progress', `
-      <div class="sp-main"><div class="pips" aria-hidden="true"></div><div class="pbar"><i></i></div><div class="sp-row"><span class="sp-name">${spec.name}</span><span class="sp-count"></span></div></div>
+      <div class="sp-main"><div class="pips" aria-hidden="true"></div><div class="pbar"><i></i></div><div class="sp-row"><span class="sp-name">${copy.name}</span><span class="sp-count"></span></div></div>
       <div class="score"><span class="score-ic">${I.scoreStar}</span><b>0</b></div>`);
     this.pEls = { pips: this.progEl.querySelector('.pips'), bar: this.progEl.querySelector('.pbar'), fill: this.progEl.querySelector('.pbar i'), count: this.progEl.querySelector('.sp-count'), pill: this.progEl.querySelector('.score'), num: this.progEl.querySelector('.score b'), ic: this.progEl.querySelector('.score-ic') };
-    this.meterEl = this.buildMeter(spec.meter);
+    this.meterEl = this.buildMeter({ ...spec.meter, label: copy.meterLabel });
     stats.append(this.progEl, this.meterEl);
     r.append(bar, stats);
+    back.setAttribute('aria-label', t.backHome);
+    gear.setAttribute('aria-label', t.settings);
+    pause.setAttribute('aria-label', t.pauseTitle);
 
     this.cueEl = h('div', 'cue', '<div class="ic"><canvas></canvas><span class="glyph"></span></div><div class="cue-body"><div class="cue-h"></div><div class="tx" aria-live="polite"></div></div>');
     this.cueEl.hidden = true;
@@ -153,15 +160,16 @@ export class Hud {
 
   // settings popover: view, sound + voice, signal source and the live trace
   settings(btn, { onSource, backend }) {
+    const t = getUiText(this.language);
     const pop = (this.pop = h('div', 'pop'));
     pop.hidden = true;
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'ตั้งค่า');
+    pop.setAttribute('aria-label', t.settings);
     pop.innerHTML = `
-      <div class="pop-h">ตั้งค่า</div>
-      <div class="pop-sec"><span>รูปแบบการฝึก</span><div class="seg view-seg"><button data-v="game">แบบเกม</button><button data-v="simple">แบบเรียบง่าย</button></div></div>
-      <div class="pop-row"><span>เสียงและเสียงพูด</span><button class="switch" role="switch" aria-label="เสียงและเสียงพูด"><i></i></button></div>
-      <div class="pop-sec"><span>สัญญาณ</span><div class="seg sig-seg three"><button data-s="device">เซนเซอร์</button><button data-s="sim">จำลอง</button><button data-s="manual">ควบคุมเอง</button></div><div class="hint"></div></div>
+      <div class="pop-h">${t.settings}</div>
+      <div class="pop-sec"><span>${t.viewMode}</span><div class="seg view-seg"><button data-v="game">${t.gameView}</button><button data-v="simple">${t.simpleView}</button></div></div>
+      <div class="pop-row"><span>${t.soundVoice}</span><button class="switch" role="switch" aria-label="${t.soundVoice}"><i></i></button></div>
+      <div class="pop-sec"><span>${t.signal}</span><div class="seg sig-seg three"><button data-s="device">${t.srcDevice}</button><button data-s="sim">${t.srcSim}</button><button data-s="manual">${t.srcManual}</button></div><div class="hint"></div></div>
       <canvas class="spark"></canvas>
       <div class="pop-meta"><i></i><span class="src"></span> · ${backend} · ${this.spec.channels.join(' · ')}</div>`;
     this.root.append(pop);
@@ -191,11 +199,13 @@ export class Hud {
 
   // the signal source the runner uses now
   setSource(src) {
+    const t = getUiText(this.language);
+    const srcText = { device: t.srcDevice, sim: t.srcSim, manual: t.srcManual };
     this.sigSeg?.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === src)));
-    setText(this.srcText, SOURCE_TEXT[src] || '');
+    setText(this.srcText, srcText[src] || '');
     if (this.hint) {
       this.hint.hidden = src === 'sim';
-      this.hint.textContent = src === 'manual' ? this.spec.manualHint || 'ลากขึ้น–ลงบนฉาก หรือกดปุ่มลูกศร ↑ ↓' : src === 'device' ? 'ใช้ค่าจากเซนเซอร์จริง ผลการฝึกจะถูกบันทึกให้นักกายภาพ' : '';
+      this.hint.textContent = src === 'manual' ? t.manualHint : src === 'device' ? t.deviceHint : '';
     }
     this.source = src;
     this.paintSrcChip();
@@ -217,11 +227,11 @@ export class Hud {
   paintSrcChip() {
     const c = this.srcChip;
     if (!c) return;
+    const t = getUiText(this.language);
     const s = this.sensorState, dev = this.source === 'device';
     const cls = 'src-chip ' + (dev ? (s?.live ? 'ok' : 'warn') : 'demo');
     if (c.className !== cls) c.className = cls;
-    const bat = s?.lowestBattery != null ? ` ${s.lowestBattery}%` : '';
-    setText(c.querySelector('span'), dev ? (s?.live ? `พร้อม${bat}` : 'รอเชื่อม') : 'สาธิต');
+    setText(c.querySelector('span'), dev ? (s?.live ? t.sensorReady(s?.lowestBattery) : t.sensorWait) : t.demoMode);
   }
 
   setView(v) {
@@ -253,17 +263,18 @@ export class Hud {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'pc-title');
+    const t = getUiText(this.language);
     if (kind === 'stop') {
-      card.innerHTML = `<div class="pc-ic">${I.stopSq}</div><h2 id="pc-title">จบการฝึกเลยไหม</h2><p>ครั้งที่ทำเสร็จแล้วจะถูกบันทึกไว้</p>
-        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}จบการฝึก</button><button class="cta" data-a="go">${I.play}ฝึกต่อ</button></div>`;
+      card.innerHTML = `<div class="pc-ic">${I.stopSq}</div><h2 id="pc-title">${t.stopTitle}</h2><p>${t.stopBody}</p>
+        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}${t.endSession}</button><button class="cta" data-a="go">${I.play}${t.continueBtn}</button></div>`;
     } else if (kind === 'sensor') {
-      card.innerHTML = `<div class="pc-ic">${I.sensor}</div><h2 id="pc-title">กำลังรอสัญญาณเซนเซอร์</h2><p>อยู่นิ่งๆ ในท่าเริ่มต้นก่อนนะ เกมจะเล่นต่อเองเมื่อเซนเซอร์กลับมา ข้อมูลที่วัดไว้ไม่หาย</p>
+      card.innerHTML = `<div class="pc-ic">${I.sensor}</div><h2 id="pc-title">${t.waitSensorTitle}</h2><p>${t.waitSensorBody}</p>
         <div class="pc-note" role="status" hidden></div>
         <div class="pc-wait" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}ออกจากเกม</button><button class="cta" data-a="sensors">${I.sensor}ดูเซนเซอร์</button></div>`;
+        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}${t.exitGame}</button><button class="cta" data-a="sensors">${I.sensor}${t.checkSensors}</button></div>`;
     } else {
-      card.innerHTML = `<div class="pc-ic">${I.pause}</div><h2 id="pc-title">พักสักครู่</h2><p>หายใจลึกๆ พร้อมเมื่อไรค่อยเล่นต่อ</p>
-        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}ออกจากเกม</button><button class="cta" data-a="go">${I.play}เล่นต่อ</button></div>`;
+      card.innerHTML = `<div class="pc-ic">${I.pause}</div><h2 id="pc-title">${t.pauseTitle}</h2><p>${t.pauseBody}</p>
+        <div class="actions"><button class="ghost-btn" data-a="exit">${I.home}${t.exitGame}</button><button class="cta" data-a="go">${I.play}${t.resume}</button></div>`;
     }
     card.querySelector('[data-a="go"]')?.addEventListener('click', () => this.closePause(true));
     card.querySelector('[data-a="sensors"]')?.addEventListener('click', () => this.onSensors?.());
@@ -288,18 +299,19 @@ export class Hud {
   // intro: the 3D demonstrator (2D figure until it loads, or if 3D is unavailable), level and
   // target, one sentence, one button that works once
   intro(spec, onStart, onHear, level, robot) {
+    const t = getUiText(this.language);
+    const copy = this.copy || getGameCopy(spec, this.language);
     const card = h('div', 'intro');
     card.setAttribute('role', 'region');
-    card.setAttribute('aria-label', spec.action);
+    card.setAttribute('aria-label', copy.action);
     const goal = spec.levels?.[level]?.label;
     card.innerHTML = `
       <div class="intro-art"><canvas class="picto"></canvas></div>
       <div class="intro-body">
-        <div class="eyebrow">ด่าน ${level + 1}${goal ? ` · เป้าหมาย ${goal}` : ''}</div>
-        <h2>${spec.action}</h2>
-        <p>${spec.howto}</p>
-        <div class="intro-chips">${spec.posture ? `<span class="chip">${spec.posture}</span>` : ''}${spec.plan ? `<span class="chip">${spec.plan}</span>` : ''}</div>
-        <div class="row"><button class="cta">${I.play}เริ่มฝึก</button><button class="ghost-btn hear"${voiceGuide.available ? '' : ' hidden'}>${I.sound}ฟังอีกครั้ง</button></div>
+        <div class="eyebrow">${t.level(level + 1)}${goal ? ` · ${t.goalPrefix} ${goal}` : ''}</div>
+        <h2>${copy.action}</h2>
+        <p>${copy.howto}</p>
+        <div class="row"><button class="cta">${I.play}${t.startExercise}</button><button class="ghost-btn hear"${voiceGuide.available ? '' : ' hidden'}>${I.sound}${t.hearAgain}</button></div>
       </div>`;
     this.introCanvas = card.querySelector('canvas');
     const art = card.querySelector('.intro-art');
@@ -340,9 +352,10 @@ export class Hud {
 
   // live reading card: label and big value on the left, a horizontal bar with the target band on the right
   buildMeter(m) {
+    const t = getUiText(this.language);
     const el = h('section', 'stat stat-live meter t-' + m.type);
     const bar = '<div class="hbar"><div class="band r"></div><div class="band t"></div><div class="fill"></div><div class="knob"></div></div>';
-    const viz = m.type === 'dual' ? ['ซ้าย', 'ขวา'].map((s) => `<div class="lane"><small>${s}</small>${bar}</div>`).join('') : bar;
+    const viz = m.type === 'dual' ? [t.left, t.right].map((s) => `<div class="lane"><small>${s}</small>${bar}</div>`).join('') : bar;
     el.innerHTML = `
       <div class="lv-val"><div class="lbl">${m.label}</div><div class="val"></div></div>
       <div class="lv-viz">${viz}<div class="lv-row"><span class="lv-hint"></span>${m.sub ? '<span class="lv-sub"></span>' : ''}<span class="lv-max"></span></div></div>
@@ -358,6 +371,7 @@ export class Hud {
 
   meter(v, { hit = false, tgt = null, rest = null } = {}) {
     this.last = { v, o: { hit, tgt, rest } };
+    const t = getUiText(this.language);
     const m = this.m, E = this.mEls, unit = m.unit ?? '';
     const fmt = (x) => (m.fmt ? m.fmt(x) : Math.round(x));
     const f1 = (x) => x.toFixed(1) + '%';
@@ -374,21 +388,20 @@ export class Hud {
     if (m.type === 'vbar') {
       place(E.bars[0], v, tgt?.lo, tgt?.hi, rest?.[0], rest?.[1]);
       val = `${fmt(v)}<small>${unit}</small>`;
-      if (tgt) aim = `เป้า ${fmt(tgt.lo)}–${fmt(tgt.hi)}${unit}`;
-      max = `เต็ม ${fmt(m.max)}${unit}`;
+      if (tgt) aim = `${t.targetPrefix} ${fmt(tgt.lo)}–${fmt(tgt.hi)}${unit}`;
+      max = `${t.maxPrefix} ${fmt(m.max)}${unit}`;
     } else if (m.type === 'dual') {
       E.bars.forEach((b, i) => place(b, v[i], tgt?.[i]?.lo, tgt?.[i]?.hi, rest?.[0], rest?.[1]));
       val = `${fmt(Math.max(...v))}<small>°</small>`;
-      const t = tgt?.find?.(Boolean);
-      if (t) aim = `เป้า ${fmt(t.lo)}–${fmt(t.hi)}°`;
-      max = `เต็ม ${fmt(m.max)}°`;
+      const targetBand = tgt?.find?.(Boolean);
+      if (targetBand) aim = `${t.targetPrefix} ${fmt(targetBand.lo)}–${fmt(targetBand.hi)}°`;
+      max = `${t.maxPrefix} ${fmt(m.max)}°`;
     } else if (m.type === 'radar') {
-      // lean toward the current target, as a share of the full reach
       const amt = tgt ? Math.max(0, (v[0] * tgt.x + v[1] * tgt.y) / Math.hypot(tgt.x, tgt.y)) : Math.hypot(v[0], v[1]);
       place(E.bars[0], amt, tgt ? tgt.dist - tgt.r : null, tgt ? tgt.dist + tgt.r : null, 0, HOME_SHARE, 0, 1);
       val = `${Math.round(amt * 100)}<small>%</small>`;
-      if (tgt) aim = `เป้า ${Math.round((tgt.dist - tgt.r) * 100)}–${Math.round((tgt.dist + tgt.r) * 100)}%`;
-      max = 'เต็ม 100%';
+      if (tgt) aim = `${t.targetPrefix} ${Math.round((tgt.dist - tgt.r) * 100)}–${Math.round((tgt.dist + tgt.r) * 100)}%`;
+      max = `${t.maxPrefix} 100%`;
       const k = 0.82;
       setStyle(E.dot, 'left', `${(50 + v[0] * k * 50).toFixed(1)}%`);
       setStyle(E.dot, 'top', `${(50 - v[1] * k * 50).toFixed(1)}%`);
@@ -397,12 +410,12 @@ export class Hud {
     } else if (m.type === 'split') {
       place(E.bars[0], v, tgt?.lo, tgt?.hi, rest?.[0], rest?.[1], 0, 1);
       val = `${Math.round((1 - v) * 100)}<small> : </small>${Math.round(v * 100)}`;
-      if (tgt) aim = tgt.side === 'L' ? `เป้า ซ้าย ${Math.round((1 - tgt.hi) * 100)}–${Math.round((1 - tgt.lo) * 100)}%` : `เป้า ขวา ${Math.round(tgt.lo * 100)}–${Math.round(tgt.hi * 100)}%`;
-      max = 'ซ้าย : ขวา';
+      if (tgt) aim = tgt.side === 'L' ? `${t.targetPrefix} ${t.left} ${Math.round((1 - tgt.hi) * 100)}–${Math.round((1 - tgt.lo) * 100)}%` : `${t.targetPrefix} ${t.right} ${Math.round(tgt.lo * 100)}–${Math.round(tgt.hi * 100)}%`;
+      max = t.leftRight;
     }
     if (this._hit !== hit) { this._hit = hit; this.meterEl.classList.toggle('hit', hit); }
     setHtml(E.val, val);
-    setText(E.hint, hit ? 'ถึงเป้าแล้ว ค้างไว้!' : aim);
+    setText(E.hint, hit ? t.holdNow : aim);
     setText(E.max, max);
   }
 
@@ -428,8 +441,9 @@ export class Hud {
     const svg = E.glyph.querySelector('svg');
     if (svg && icon === 'arrow') svg.style.rotate = `${rot}deg`;
     if (svg && flip) svg.style.scale = '-1 1';
-    E.tx.textContent = text;
-    this.simple?.cue(text, tone);
+    const displayText = translateCue(text, this.language);
+    E.tx.textContent = displayText;
+    this.simple?.cue(displayText, tone);
     if (!this.motion.reduced) { E.tx.classList.remove('swap'); void E.tx.offsetWidth; E.tx.classList.add('swap'); }
     el.hidden = false;   // only once its content is in place
     return true;
@@ -472,9 +486,10 @@ export class Hud {
       this._pipDone = done;
     }
     setStyle(E.fill, 'width', (total ? (done / total) * 100 : 0) + '%');
-    const repLabel = `${done}/${total} ${this.spec.unitWord || 'ครั้ง'}`;
+    const unit = this.copy?.unitWord || (this.language === 'th' ? (this.spec.unitWord || 'ครั้ง') : 'reps');
+    const repLabel = `${done}/${total} ${unit}`;
     setText(E.count, repLabel);
-    setText(this.repBadge?.querySelector('span'), repLabel);
+    setText(this.repBadge?.querySelector('span'), `${done}/${total}`);
   }
 
   // portrait screens show one card: the live reading, swapped for the progress card for a while
@@ -591,24 +606,25 @@ export class Hud {
   }
 
   summary({ stars, title, sub, tiles, chart, haul, save = null }, { onReplay, onHome }) {
+    const t = getUiText(this.language);
     const veil = h('div', 'veil');
     const card = h('div', 'summary');
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'sum-title');
     card.innerHTML = `
-      <div class="sum-head"><div class="stars" aria-label="${stars} ดาว">${[0, 1, 2].map((i) => I.star(i < stars)).join('')}</div>
+      <div class="sum-head"><div class="stars" aria-label="${stars} stars">${[0, 1, 2].map((i) => I.star(i < stars)).join('')}</div>
         <div class="sum-title"><h2 id="sum-title">${title}</h2><p>${sub}</p></div>
         <div class="hauls"><div class="haul">${this.icon}<b>× ${haul ?? this.done}</b></div><div class="haul pts">${I.scoreStar}<b>${this.score.toLocaleString('en-US')}</b></div></div></div>
       <div class="save-chip" role="status" hidden><i></i><span></span></div>
-      <div class="tiles">${tiles.map((t) => `<div class="tile"><div class="k">${t.k}</div><div class="v">${t.v}<small>${t.u || ''}</small></div><div class="n">${t.n || ''}</div></div>`).join('')}</div>
+      <div class="tiles">${tiles.map((tile) => `<div class="tile"><div class="k">${tile.k}</div><div class="v">${tile.v}<small>${tile.u || ''}</small></div><div class="n">${tile.n || ''}</div></div>`).join('')}</div>
       ${chart ? this.chartSvg(chart) : ''}
-      <div class="sum-foot">${this.spec.muscle.th} · ${this.spec.muscle.en}</div>
-      <div class="actions"><button class="ghost-btn" data-a="replay">${I.replay}เล่นอีกครั้ง</button><button class="cta" data-a="home">${I.home}เลือกท่าอื่น</button></div>`;
+      <div class="sum-foot">${this.language === 'th' ? `${this.spec.muscle.th} · ${this.spec.muscle.en}` : this.spec.muscle.en}</div>
+      <div class="actions"><button class="ghost-btn" data-a="replay">${I.replay}${t.replay}</button><button class="cta" data-a="home">${I.home}${t.home}</button></div>`;
     const replay = card.querySelector('[data-a="replay"]');
     replay.addEventListener('click', () => { if (replay.disabled) return; replay.disabled = true; veil.remove(); card.remove(); this.sumEl = null; onReplay(); });
     card.querySelector('[data-a="home"]').addEventListener('click', () => onHome());
-    this.sumHome = onHome;   // Esc on the summary = "เลือกท่าอื่น"
+    this.sumHome = onHome;
     this.root.append(veil, card);
     this.sumEl = card;
     if (save || this.saveState) this.setSaveState(save || this.saveState);
@@ -621,9 +637,10 @@ export class Hud {
     this.saveState = state;
     const chip = this.sumEl?.querySelector('.save-chip');
     if (!chip) return;
+    const t = getUiText(this.language);
     chip.hidden = !state;
     chip.className = 'save-chip ' + (state || '');
-    chip.querySelector('span').textContent = SAVE_TEXT[state] || '';
+    chip.querySelector('span').textContent = t.save[state] || SAVE_TEXT[state] || '';
   }
 
   chartSvg({ values, lo, hi, min, max, unit, label }) {

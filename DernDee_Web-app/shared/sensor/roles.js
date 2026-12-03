@@ -9,6 +9,16 @@ export const ROLE_LABEL_TH = {
   shankR: 'หน้าแข้งขวา', footL: 'หลังเท้าซ้าย', footR: 'หลังเท้าขวา',
 };
 
+export const ROLE_LABEL_EN = {
+  trunk: 'Trunk (Chest)', thighL: 'Left Thigh', thighR: 'Right Thigh', shankL: 'Left Shank',
+  shankR: 'Right Shank', footL: 'Left Foot', footR: 'Right Foot',
+};
+
+export function getRoleLabel(role, lang = 'en') {
+  const map = lang === 'th' ? ROLE_LABEL_TH : ROLE_LABEL_EN;
+  return map[role] || role || '';
+}
+
 // roles in the order the device page lists them
 export const ASSIGNABLE_ROLES = ROLE_NAMES.filter((name) => name !== 'none');
 

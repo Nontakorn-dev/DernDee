@@ -13,6 +13,7 @@ import {
     AlertCircle,
 } from 'lucide-react';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { fetchPatientHistorySessions } from '@shared/services/sessionService.js';
 import { normalizeUserPreferences } from '@shared/services/userPreferences.js';
 import {
@@ -33,6 +34,7 @@ import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 const Telemedicine = () => {
     const navigate = useNavigate();
     const { user, profile } = useUserAuth();
+    const isTh = useAppLanguage() === 'th';
     const canShareAnalysis = normalizeUserPreferences(profile?.preferences).dataSharing;
     const messagesEndRef = useRef(null);
     const [message, setMessage] = useState('');
@@ -274,8 +276,8 @@ const Telemedicine = () => {
         return (
             <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดห้องปรึกษาแพทย์...</p>
+                    <div className="w-12 h-12 border-[3px] border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                    <p className="text-slate-600 text-[15px] font-medium">{isTh ? 'กำลังโหลดห้องปรึกษาแพทย์...' : 'Loading telemedicine...'}</p>
                 </div>
             </div>
         );
@@ -289,7 +291,7 @@ const Telemedicine = () => {
                         type="button"
                         onClick={() => navigate('/home')}
                         className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                        aria-label="กลับหน้าหลัก"
+                        aria-label={isTh ? 'กลับหน้าหลัก' : 'Back to Home'}
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
@@ -304,12 +306,16 @@ const Telemedicine = () => {
                         <div className="w-14 h-14 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3.5">
                             <MessageCircle className="w-7 h-7" />
                         </div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">ยังไม่ได้เชื่อมกับแพทย์</h1>
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                            {isTh ? 'ยังไม่ได้เชื่อมกับแพทย์' : 'No Doctor Linked Yet'}
+                        </h1>
                         <p className="mt-2 max-w-md text-sm sm:text-base text-slate-500">
-                            ส่งรหัสผู้ป่วยด้านล่างให้แพทย์หรือนักกายภาพเพิ่มในระบบ เพื่อเริ่มพูดคุย
+                            {isTh
+                                ? 'ส่งรหัสผู้ป่วยด้านล่างให้แพทย์หรือนักกายภาพเพิ่มในระบบ เพื่อเริ่มพูดคุย'
+                                : 'Share your Patient ID below with your doctor or therapist to start messaging.'}
                         </p>
                         <div className="mt-5 w-full max-w-md rounded-2xl bg-slate-50 px-4 py-3.5 text-left ring-1 ring-slate-200/80">
-                            <p className="text-xs font-semibold text-slate-500">รหัสผู้ป่วย</p>
+                            <p className="text-xs font-semibold text-slate-500">{isTh ? 'รหัสผู้ป่วย' : 'Patient ID'}</p>
                             <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <p className="break-all font-mono text-sm font-medium text-slate-800">{user?.uid || '-'}</p>
                                 <button
@@ -318,7 +324,7 @@ const Telemedicine = () => {
                                     className="h-9 inline-flex w-fit items-center gap-1.5 rounded-full bg-white ring-1 ring-slate-200 px-3.5 text-xs font-semibold text-blue-600 hover:bg-sky-50 transition-colors"
                                 >
                                     {copiedPatientId ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                                    <span>{copiedPatientId ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}</span>
+                                    <span>{copiedPatientId ? (isTh ? 'คัดลอกแล้ว' : 'Copied') : (isTh ? 'คัดลอกรหัส' : 'Copy ID')}</span>
                                 </button>
                             </div>
                         </div>

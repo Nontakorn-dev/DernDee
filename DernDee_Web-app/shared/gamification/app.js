@@ -14,8 +14,8 @@ import gamesList from './games/index.js';
 // opening another game right after closing one can never leave a half-open game behind.
 // `sensors` is the host's sensor hub (shared/sensor/sensorHub.js); the app never disposes it.
 export class GameApp {
-  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList, activities = [] }) {
-    Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games });
+  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList, activities = [], language = 'en' }) {
+    Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games, language });
     this.releaseStream = null;
     this.state = 'boot';
     this.runner = null;
@@ -26,9 +26,9 @@ export class GameApp {
     scope.add(() => this.engine.dispose());
     this.input = createInputSource({ initial: prefs.mode });
     scope.add(sensors.onFrame((f) => this.input.pushDevice(f)));
-    this.hud = new Hud(el.querySelector('.hud'), { assetBase, motion });
+    this.hud = new Hud(el.querySelector('.hud'), { assetBase, motion, language });
     this.hub = new Hub(el.querySelector('.hub'), games, {
-      scope, assetBase, onExit, activities, patientName: patient?.name || '',
+      scope, assetBase, onExit, activities, patientName: patient?.name || '', language,
       onPick: (id, level) => this.request({ type: 'open', id, level }),
       onSensors: () => this.sheet.show(),
     });
@@ -109,6 +109,7 @@ export class GameApp {
       scope: runScope,
       robot: this.robot,
       sensors: this.sensors,
+      language: this.language,
       onSessionComplete: this.onSessionComplete,
       onSensors: () => this.sheet.show(),
       onExit: () => this.request({ type: 'close' }),

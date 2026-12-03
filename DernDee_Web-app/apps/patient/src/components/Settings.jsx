@@ -196,7 +196,7 @@ const Settings = () => {
             darkMode: 'Dark mode',
             darkModeHelp: 'Use a darker theme across the patient app',
             language: 'Language',
-            languageHelp: 'Used for dates and this settings page',
+            languageHelp: 'Applies to every screen and exercise game',
             therapy: 'Therapy',
             stepGoal: 'Daily step goal',
             stepGoalHelp: 'Used on the home progress card',
@@ -224,7 +224,7 @@ const Settings = () => {
             darkMode: 'โหมดมืด',
             darkModeHelp: 'ใช้ธีมมืดทั้งแอปผู้ป่วย',
             language: 'ภาษา',
-            languageHelp: 'ใช้กับวันที่และหน้าการตั้งค่านี้',
+            languageHelp: 'เปลี่ยนภาษาทุกหน้าและในเกมฝึก',
             therapy: 'การฝึก',
             stepGoal: 'เป้าหมายก้าวต่อวัน',
             stepGoalHelp: 'ใช้กับการ์ดความคืบหน้าหน้าแรก',
@@ -310,8 +310,8 @@ const Settings = () => {
                         onChange={handleLanguageChange}
                         className="w-full px-4 py-2.5 rounded-xl border-2 border-blue-300 focus:border-blue-600 focus:outline-none text-sm sm:text-base text-gray-900"
                     >
-                        <option value="th">ไทย (Thai)</option>
                         <option value="en">English</option>
+                        <option value="th">ไทย (Thai)</option>
                     </select>
                 </div>
 

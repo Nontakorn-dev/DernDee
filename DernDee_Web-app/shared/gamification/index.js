@@ -32,7 +32,7 @@ function liveMotion(scope) {
 
 export function createGamificationApp(container, {
   sensors, activities = [], assetBase = '', stylesheetUrl = 'styles.css', storagePrefix = 'rehab.', patient = null, onExit = null,
-  onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false,
+  onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false, language = 'en',
 } = {}) {
   if (!sensors) throw new Error('createGamificationApp needs the host sensor hub (options.sensors)');
   const scope = createScope('gamification');
@@ -47,12 +47,12 @@ export function createGamificationApp(container, {
   const shadow = host.attachShadow({ mode: 'open' });
   const root = document.createElement('div');
   root.className = 'app';
-  root.setAttribute('lang', 'th');
+  root.setAttribute('lang', language === 'th' ? 'th' : 'en');
   root.innerHTML = `
     <div class="stage" aria-hidden="true"></div>
     <div class="hud" hidden></div>
     <div class="hub"></div>
-    <div class="boot" role="status" aria-label="กำลังโหลด"><div class="boot-dot"></div></div>`;
+    <div class="boot" role="status" aria-label="Loading"><div class="boot-dot"></div></div>`;
   const motion = liveMotion(scope);
   motion.forced = !!reducedMotion;
   const paintMotion = () => root.classList.toggle('reduced-motion', motion.reduced);
@@ -72,7 +72,7 @@ export function createGamificationApp(container, {
     // wait for the stylesheet (layout maths need it), but never forever
     await Promise.race([loaded, scope.sleep(4000)]);
     if (scope.disposed) return null;
-    app = new GameApp(root, { scope, sensors, activities, assetBase, motion, forceWebGL, onExit, onSessionComplete, deepLink, patient: { ...(patient || {}), name: patientName } });
+    app = new GameApp(root, { scope, sensors, activities, assetBase, motion, forceWebGL, onExit, onSessionComplete, deepLink, patient: { ...(patient || {}), name: patientName }, language });
     // registered after the app's own parts, so it runs first on dispose: an open game is closed (and a
     // partial set saved with its sensor list) and the sensor stream released
     scope.add(() => app.dispose());

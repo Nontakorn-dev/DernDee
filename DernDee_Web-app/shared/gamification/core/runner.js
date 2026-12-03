@@ -8,6 +8,7 @@ import { voiceGuide } from '../ui/voice.js';
 import { COUNT_WORDS } from '../ui/hud.js';
 import { buildSessionRecord, isClinical } from '../adapters/sessionRecord.js';
 import { hasRoles, flatRoles } from './signals.js';
+import { getGameCopy, getUiText } from '../i18n.js';
 
 const isArr = Array.isArray;
 export const CHEERS = ['เก่งมาก', 'เยี่ยมเลย', 'ดีมากเลย', 'สุดยอด', 'ทำได้ดีมาก', 'แข็งแรงขึ้นแล้ว'];
@@ -23,8 +24,8 @@ const SUMMARY_DELAY = 3;     // seconds of game time between the last rep and th
 // (start / replay) gets a child scope and fresh game-time tweens. Every delay inside a game runs
 // on game time (ctx.after), so it pauses with the game and disappears with the round.
 export class Runner {
-  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensors = null }) {
-    Object.assign(this, { engine, hud, spec, onExit, level, input, scope, robot, sensors, onSessionComplete, onSensors });
+  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensors = null, language = 'en' }) {
+    Object.assign(this, { engine, hud, spec, onExit, level, input, scope, robot, sensors, onSessionComplete, onSensors, language });
     this.state = 'intro';
     this.t = 0;
     this.demoT = 0;
@@ -171,7 +172,8 @@ export class Runner {
         sfx.count();
         voiceGuide.say(COUNT_WORDS[i], { again: true });
       } else {
-        this.hud.countShow(COUNT_WORDS[3], true);
+        const t = getUiText(this.language);
+        this.hud.countShow(t.countWords[3], true);
         sfx.go();
         voiceGuide.say(COUNT_WORDS[3], { again: true });
         this.after(0.9, () => this.hud.countHide());
@@ -355,7 +357,8 @@ export class Runner {
     this.hud.fly(p, () => { sfx.pop(); this.hud.setReps(Math.max(this.hud.done, i + 1)); this.hud.addScore(pts); });
     if (this.streak === 3 || this.streak === 5 || this.streak === 8 || this.streak === 12) {
       const n = this.streak;
-      this.after(0.6, () => { sfx.sparkle(); this.hud.banner(`ต่อเนื่อง ${n} ครั้ง`); });
+      const t = getUiText(this.language);
+      this.after(0.6, () => { sfx.sparkle(); this.hud.banner(t.streakBanner(n)); });
     }
   }
 
@@ -366,7 +369,7 @@ export class Runner {
       case 'ready': this.cue('ready'); break;
       case 'go': this.cue(s.retry ? 'again' : 'go'); w.onGo?.(s); break;
       case 'hold': this.cue('hold'); sfx.enter(); w.onHold?.(s); break;
-      case 'eased': this.toast('ลดเป้าลงเล็กน้อย', 'warm'); break;
+      case 'eased': this.toast(getUiText(this.language).eased, 'warm'); break;
       case 'return':
         w.onSuccess?.(s.cur, s);
         this.win(w.anchor?.(), !s.retry);
@@ -374,9 +377,10 @@ export class Runner {
         break;
       case 'settle': w.onReturned?.(s.cur, s); break;
       case 'rep': {
+        const t = getUiText(this.language);
         const rec = s.records[s.records.length - 1];
         this.hud.setReps(Math.max(this.hud.done, s.rep), s.o.reps);
-        const fb = spec.feedback ? spec.feedback(rec, s) : (rec.lower >= s.o.minLower * 0.75 ? [CHEERS[s.rep % CHEERS.length], 'good'] : [LINES.slower, 'warm']);
+        const fb = spec.feedback ? spec.feedback(rec, s) : (rec.lower >= s.o.minLower * 0.75 ? [t.cheers[s.rep % t.cheers.length], 'good'] : [t.slower, 'warm']);
         if (fb) { this.toast(fb[0], fb[1]); voiceGuide.say(fb[0]); }
         if (fb && fb[1] === 'warm') this.streak = 0;
         break;
@@ -431,11 +435,13 @@ export class Runner {
     this.save(this.makeRecord(true, out, stars));
     this.after(SUMMARY_DELAY, () => {
       if (this.state !== 'done') return;
+      const t = getUiText(this.language);
+      const copy = getGameCopy(this.spec, this.language);
       voiceGuide.say(stars === 3 ? LINES.doneGreat : LINES.done);
       this.hud.summary({
         stars,
-        title: stars === 3 ? 'เยี่ยมมาก' : stars === 2 ? 'ดีมาก' : 'ทำได้ดี',
-        sub: `ฝึกครบ ${this.session.o.reps} ${this.spec.unitWord || 'ครั้ง'} · ใช้เวลา ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} นาที`,
+        title: stars === 3 ? t.summaryGreat : stars === 2 ? t.summaryGood : t.summaryDone,
+        sub: t.summarySub(this.session.o.reps, copy.unitWord, Math.floor(secs / 60), String(secs % 60).padStart(2, '0')),
         tiles: out.tiles,
         chart: out.chart,
         haul: this.wins,

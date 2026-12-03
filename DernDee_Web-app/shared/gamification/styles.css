@@ -897,47 +897,44 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
    Clean Native iOS Polish — Uncluttered Game Hub & Frosted Floating HUD
    ====================================================================== */
 
-/* Inline rep counter pill inside the floating game top bar */
+/* Inline rep counter pill inside the white game top bar */
 .rep-badge {
   display: inline-flex; align-items: center; justify-content: center;
-  height: 36px; padding: 0 13px; border-radius: 999px;
-  background: rgba(255, 255, 255, .82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  color: #0f2942; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 10px rgba(15, 41, 66, .08);
+  height: 32px; padding: 0 11px; border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .rep-badge:has(span:empty), .hud.intro-up .rep-badge { display: none; }
 @media (min-width: 861px) { .rep-badge { display: none; } }
 
-/* Floating transparent game bar over the 3D sky (no heavy white slab) */
+/* Crisp white StepD logo top bar inside the game */
 .hud:not(.simple-on) .appbar {
-  background: transparent;
-  box-shadow: none;
-  border-bottom: 0;
-}
-.hud:not(.simple-on) .appbar-logo { display: none; }
-.hud:not(.simple-on) .nav-back,
-.hud:not(.simple-on) .icon-btn {
-  width: 40px; height: 40px; border-radius: 999px;
-  background: rgba(255, 255, 255, .82);
+  background: rgba(255, 255, 255, .96);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  color: #0f2942;
-  box-shadow: 0 2px 10px rgba(15, 41, 66, .08);
+  box-shadow: 0 1px 0 rgba(15, 41, 66, .06);
+}
+.hud:not(.simple-on) .appbar-logo { display: block; height: 30px; width: auto; }
+.hud:not(.simple-on) .nav-back {
+  width: 38px; height: 38px; border-radius: 999px;
+  background: transparent; color: #0f2942; box-shadow: none;
+}
+.hud:not(.simple-on) .icon-btn {
+  width: 38px; height: 38px; border-radius: 999px;
+  background: #f1f5f9; color: #334155; box-shadow: none;
 }
 .hud:not(.simple-on) .nav-back svg,
-.hud:not(.simple-on) .icon-btn svg { width: 20px; height: 20px; }
+.hud:not(.simple-on) .icon-btn svg { width: 19px; height: 19px; }
 .hud:not(.simple-on) .src-chip {
-  min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600;
-  background: rgba(255, 255, 255, .82);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 2px 10px rgba(15, 41, 66, .08);
+  min-height: 32px; padding: 0 10px; font-size: 12.5px; font-weight: 600;
+  background: #f1f5f9; box-shadow: none;
 }
-.hud:not(.simple-on) .src-chip.ok { color: #15803d; }
-.hud:not(.simple-on) .src-chip.demo { color: #2563eb; }
+.hud:not(.simple-on) .src-chip.ok { background: #ecfdf5; color: #15803d; }
+.hud:not(.simple-on) .src-chip.demo { background: #eff6ff; color: #2563eb; }
 
-/* Slim frosted-glass gauge pill — lets the 3D scene breathe */
+/* Slim frosted-glass gauge pill — sits cleanly below the white StepD bar */
 .hud:not(.simple-on) .stats {
-  top: calc(var(--bar-h) + 2px + env(safe-area-inset-top, 0px));
+  top: calc(var(--bar-h) + 10px + env(safe-area-inset-top, 0px));
 }
 .hud:not(.simple-on) .stat {
   background: rgba(255, 255, 255, .84);
@@ -1036,26 +1033,88 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .hub-head h1 { font-size: 22px; font-weight: 700; color: #0f2942; }
 .hub-head p { display: none; }
 
-/* Compact single-row stats bar */
-.head-stats { grid-template-columns: auto 1fr 1.2fr; gap: 10px; }
-@media (max-width: 640px) { .head-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .head-stats .points { grid-column: auto; } }
-.goal, .streak, .points {
-  padding: 10px 12px; border-radius: 18px; background: rgba(255, 255, 255, .92);
-  border: 0; box-shadow: 0 2px 10px rgba(15, 41, 66, .05); gap: 8px;
+/* Sleek unified 3-column summary card (Today · Streak · Points) */
+.head-stats-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  background: rgba(255, 255, 255, .96);
+  border-radius: 22px;
+  padding: 14px 8px;
+  box-shadow: 0 2px 12px rgba(15, 41, 66, .05);
 }
-.goal svg { width: 44px; height: 44px; }
-.goal-t b { font-size: 13px; }
-.goal-t small { display: none; }
-.streak .flame { width: 36px; height: 36px; border-radius: 11px; }
-.streak .flame svg { width: 18px; height: 18px; }
-.streak b { font-size: 18px; }
-.streak small { font-size: 11px; }
-.coin { width: 36px; height: 36px; border-radius: 11px; }
-.coin svg { width: 22px; height: 22px; }
-.pt-k { font-size: 11px; }
-.pt-v { font-size: 12px; }
-.pt-v b { font-size: 18px; }
-.pt-today { display: none; }
+.stat-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 8px;
+  position: relative;
+}
+.stat-col + .stat-col::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14%;
+  bottom: 14%;
+  width: 1px;
+  background: rgba(15, 41, 66, .08);
+}
+.stat-col.goal { background: transparent; border: 0; box-shadow: none; padding: 0 8px; border-radius: 0; }
+.stat-col.streak, .stat-col.points { background: transparent; border: 0; box-shadow: none; padding: 0 8px; border-radius: 0; }
+.goal-ring {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.goal-ring svg { width: 44px; height: 44px; display: block; }
+.goal-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f2942;
+  font-variant-numeric: tabular-nums;
+}
+.stat-val-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.stat-val-row b {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: #0f2942;
+  font-variant-numeric: tabular-nums;
+}
+.stat-col .flame {
+  width: 30px; height: 30px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: #fff4e5; color: #d97706;
+}
+.stat-col .flame svg { width: 16px; height: 16px; }
+.stat-col .coin {
+  width: 30px; height: 30px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: #fef9e7; box-shadow: none;
+}
+.stat-col .coin svg { width: 19px; height: 19px; }
+.stat-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
 
 /* Sleek, uncluttered game cards */
 .game-list { gap: 12px; }

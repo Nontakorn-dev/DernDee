@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { fetchPatientHistorySessions } from '@shared/services/sessionService.js';
 import {
     ArrowLeft,
@@ -47,6 +48,7 @@ const getToneStyle = (tone) => SESSION_TONE_STYLES[tone] || SESSION_TONE_STYLES.
 const History = () => {
     const navigate = useNavigate();
     const { user } = useUserAuth();
+    const isTh = useAppLanguage() === 'th';
     const [searchQuery, setSearchQuery] = useState('');
     const [showSortDropdown, setShowSortDropdown] = useState(false);
     const [showFilterModal, setShowFilterModal] = useState(false);
@@ -204,8 +206,8 @@ const History = () => {
         return (
             <div className="stepd-page flex items-center justify-center">
                 <div className="text-center">
-                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-slate-700 text-lg font-semibold">กำลังโหลดประวัติการฝึก...</p>
+                    <div className="w-12 h-12 border-[3px] border-sky-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                    <p className="text-slate-600 text-[15px] font-medium">{isTh ? 'กำลังโหลดประวัติการฝึก...' : 'Loading history...'}</p>
                 </div>
             </div>
         );
@@ -219,7 +221,7 @@ const History = () => {
                         type="button"
                         onClick={() => navigate('/home')}
                         className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                        aria-label="กลับหน้าหลัก"
+                        aria-label={isTh ? 'กลับหน้าหลัก' : 'Back to Home'}
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
@@ -234,7 +236,7 @@ const History = () => {
                 <div className="mb-4 sm:mb-5">
                     <div className="mb-3">
                         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">
-                            ประวัติการฝึกกายภาพ
+                            {isTh ? 'ประวัติการฝึกกายภาพ' : 'Therapy History'}
                         </h1>
                     </div>
 
@@ -245,7 +247,7 @@ const History = () => {
                             <Search className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="ค้นหาประวัติการฝึก..."
+                                placeholder={isTh ? 'ค้นหาประวัติการฝึก...' : 'Search history...'}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 bg-white focus:border-blue-500 focus:outline-none text-[15px]"
@@ -259,7 +261,7 @@ const History = () => {
                             className="h-11 px-4 bg-white border border-slate-200/80 hover:border-blue-400 rounded-xl font-medium text-[15px] text-slate-700 transition-all flex items-center justify-center gap-2"
                         >
                             <Filter className="w-4 h-4 text-blue-600" />
-                            <span>ตัวกรอง</span>
+                            <span>{isTh ? 'ตัวกรอง' : 'Filter'}</span>
                         </button>
 
                         {/* Sort Dropdown */}

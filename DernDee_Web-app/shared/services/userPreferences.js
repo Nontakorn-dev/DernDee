@@ -1,6 +1,6 @@
 export const DEFAULT_USER_PREFERENCES = {
   theme: 'light',
-  language: 'th',
+  language: 'en',
   notifications: true,
   dailyStepGoal: 500,
   dataSharing: true,
@@ -8,11 +8,27 @@ export const DEFAULT_USER_PREFERENCES = {
 }
 
 const THEME_STORAGE_KEY = 'derndee.theme'
+const LANG_STORAGE_KEY = 'derndee.language'
+
+export function getStoredLanguage() {
+  if (typeof window === 'undefined') {
+    return 'en'
+  }
+  try {
+    return window.localStorage.getItem(LANG_STORAGE_KEY) === 'th' ? 'th' : 'en'
+  } catch {
+    return 'en'
+  }
+}
 
 export function normalizeUserPreferences(raw) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const dailyStepGoal = Number(source.dailyStepGoal)
-  const language = source.language === 'en' ? 'en' : 'th'
+  const language = source.language === 'th'
+    ? 'th'
+    : source.language === 'en'
+      ? 'en'
+      : getStoredLanguage()
 
   return {
     theme: source.theme === 'dark' ? 'dark' : 'light',
@@ -25,10 +41,10 @@ export function normalizeUserPreferences(raw) {
 }
 
 export function getDateLocale(language) {
-  return language === 'en' ? 'en-US' : 'th-TH'
+  return language === 'th' ? 'th-TH' : 'en-US'
 }
 
-export function formatAppDate(value, language = 'th', options = {}) {
+export function formatAppDate(value, language = 'en', options = {}) {
   if (!value) {
     return ''
   }
@@ -65,8 +81,15 @@ export function applyUserPreferences(rawPreferences) {
 
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, preferences.theme)
+    window.localStorage.setItem(LANG_STORAGE_KEY, preferences.language)
   } catch {
     // Ignore private-mode storage failures.
+  }
+
+  try {
+    window.dispatchEvent(new CustomEvent('stepd:language-change', { detail: { language: preferences.language } }))
+  } catch {
+    // Ignore SSR/non-browser environments.
   }
 
   return preferences
@@ -80,6 +103,7 @@ export function restoreStoredTheme() {
   try {
     const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
     document.documentElement.classList.toggle('dark', storedTheme === 'dark')
+    document.documentElement.lang = getStoredLanguage()
   } catch {
     // Ignore private-mode storage failures.
   }

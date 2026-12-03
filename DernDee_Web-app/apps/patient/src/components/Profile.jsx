@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Copy, Check } from 'lucide-react';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
+import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { updateUserProfile, uploadProfileImage } from '@shared/services/profileService.js';
 import ProfileAvatarCrop from './ProfileAvatarCrop.jsx';
 import './Profile.css';
@@ -9,6 +10,7 @@ import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 
 function Profile() {
     const { user, logOut, profile, refreshProfile } = useUserAuth();
+    const isTh = useAppLanguage() === 'th';
     const navigate = useNavigate();
     const [userProfile, setUserProfile] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -266,9 +268,9 @@ function Profile() {
     if (loading) {
         return (
             <div className="stepd-page flex items-center justify-center">
-                <div className="flex flex-col items-center gap-5">
-                    <div className="w-14 h-14 border-4 border-sky-200 border-t-blue-600 rounded-full animate-spin"></div>
-                    <p className="text-lg font-semibold text-slate-700">กำลังโหลดข้อมูลส่วนตัว...</p>
+                <div className="flex flex-col items-center gap-3">
+                    <div className="w-11 h-11 border-[3px] border-sky-200 border-t-blue-600 rounded-full animate-spin"></div>
+                    <p className="text-[15px] font-medium text-slate-600">{isTh ? 'กำลังโหลดข้อมูลส่วนตัว...' : 'Loading profile...'}</p>
                 </div>
             </div>
         );
@@ -282,7 +284,7 @@ function Profile() {
                         type="button"
                         onClick={() => navigate('/home')}
                         className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-                        aria-label="กลับหน้าหลัก"
+                        aria-label={isTh ? 'กลับหน้าหลัก' : 'Back to Home'}
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
