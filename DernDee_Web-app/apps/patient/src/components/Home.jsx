@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserAuth } from '@shared/context/UserAuthContext.jsx';
 import { useAppLanguage } from '@shared/hooks/useAppLanguage.js';
 import { fetchPatientDailyProgress } from '@shared/services/sessionService.js';
 import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
+import { GAME_ART } from '@shared/gamification/ui/icons.js';
 import {
     Home as HomeIcon,
     User,
@@ -17,12 +18,42 @@ import {
     Play,
     Footprints,
     ChevronRight,
+    ArrowUpRight,
 } from 'lucide-react';
 import stepdeeLogo from '@shared/assets/images/stepdee-logo.png';
 import doctorImageSrc from '@shared/assets/images/doctor.png';
 
 const tapClass =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2';
+
+const DAILY_EXERCISE_GOAL = 3;
+
+const formatDayKey = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function readLocalTherapyStats(patientId) {
+    try {
+        const raw = window.localStorage.getItem(`stepd.g.${patientId || 'guest'}.progress.v1`);
+        if (!raw) return { today: 0, streak: 0, points: 0 };
+        const parsed = JSON.parse(raw) || {};
+        const days = parsed.days || {};
+        const todayKey = formatDayKey();
+        const today = Array.isArray(days[todayKey]) ? days[todayKey].length : 0;
+
+        let streak = 0;
+        const cursor = new Date();
+        if (!days[formatDayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+        while (days[formatDayKey(cursor)]) {
+            streak += 1;
+            cursor.setDate(cursor.getDate() - 1);
+        }
+
+        const points = Number(parsed.points?.total || 0);
+        return { today, streak, points };
+    } catch {
+        return { today: 0, streak: 0, points: 0 };
+    }
+}
 
 const Avatar = ({ src, name, initials, size = 'md' }) => {
     const dim = size === 'sm' ? 'w-9 h-9 text-xs' : 'w-12 h-12 text-base';
@@ -43,6 +74,9 @@ const Home = () => {
     const connectedCount = useSensorSummary((summary) => summary.connected);
     const [stepsProgress, setStepsProgress] = useState({ current: 0, target: 500 });
     const [heroImage, setHeroImage] = useState(doctorImageSrc);
+
+    const patientId = user?.uid || user?.id || null;
+    const therapyStats = useMemo(() => readLocalTherapyStats(patientId), [patientId]);
 
     useEffect(() => {
         const fetchUserProfile = async () => {
@@ -107,10 +141,28 @@ const Home = () => {
         .map((part) => part[0])
         .join('')
         .toUpperCase() || 'SD';
+
+    const hour = new Date().getHours();
+    const timeGreeting = isTh
+        ? (hour < 12 ? 'สวัสดีตอนเช้า' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น')
+        : (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
+
+    const formattedDate = useMemo(() => {
+        try {
+            return new Intl.DateTimeFormat(isTh ? 'th-TH' : 'en-US', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+            }).format(new Date());
+        } catch {
+            return '';
+        }
+    }, [isTh]);
+
     const stepsPercentage = Math.min((stepsProgress.current / Math.max(stepsProgress.target, 1)) * 100, 100);
     const remainingSteps = Math.max(0, stepsProgress.target - stepsProgress.current);
     const isConnected = connectedCount > 0;
-    const ringRadius = 26;
+    const ringRadius = 30;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringOffset = ringCircumference * (1 - stepsPercentage / 100);
 
@@ -126,6 +178,41 @@ const Home = () => {
             </div>
         );
     }
+
+    const featuredExercises = [
+        {
+            id: 'walk',
+            name: isTh ? 'เดินอิสระ' : 'Free Walk',
+            action: isTh ? 'เดินฝึกพร้อมโค้ช AI' : 'Walk with AI Coach',
+            placement: isTh ? 'ติดเซนเซอร์: หน้าแข้ง' : 'Sensor: Shank',
+            tint: 'bg-emerald-50/90',
+            onClick: () => navigate('/walk-session'),
+        },
+        {
+            id: 'watering',
+            name: isTh ? 'รดน้ำต้นไม้' : 'Garden Watering',
+            action: isTh ? 'โน้มตัวไปข้างหน้า' : 'Lean forward',
+            placement: isTh ? 'ติดเซนเซอร์: ลำตัว' : 'Sensor: Trunk',
+            tint: 'bg-teal-50/90',
+            onClick: () => navigate('/therapy#watering'),
+        },
+        {
+            id: 'marble',
+            name: isTh ? 'กลิ้งไข่มุกหาบัว' : 'Lotus Marble',
+            action: isTh ? 'ถ่ายน้ำหนักซ้าย–ขวา' : 'Shift weight gently',
+            placement: isTh ? 'ติดเซนเซอร์: ลำตัว' : 'Sensor: Trunk',
+            tint: 'bg-sky-50/90',
+            onClick: () => navigate('/therapy#marble'),
+        },
+        {
+            id: 'sunrise',
+            name: isTh ? 'รับแสงยามเช้า' : 'Morning Sunrise',
+            action: isTh ? 'ฝึกลุกยืนจากเก้าอี้' : 'Sit to stand',
+            placement: isTh ? 'ติดเซนเซอร์: ต้นขาขวา' : 'Sensor: Right Thigh',
+            tint: 'bg-amber-50/90',
+            onClick: () => navigate('/therapy#sunrise'),
+        },
+    ];
 
     const quickActions = [
         {
@@ -143,7 +230,7 @@ const Home = () => {
         {
             key: 'history',
             title: isTh ? 'ประวัติการฝึก' : 'History',
-            subtitle: isTh ? 'ดูย้อนหลัง' : 'Past sessions',
+            subtitle: isTh ? 'ดูรายการย้อนหลัง' : 'Past sessions',
             icon: Clock,
             iconWrap: 'bg-emerald-50 text-emerald-600',
             subColor: 'text-slate-500',
@@ -171,52 +258,71 @@ const Home = () => {
 
     return (
         <div className="stepd-page flex flex-col">
-            {/* Responsive Top Bar: compact on phones, full desktop/iPad nav on md+ */}
+            {/* Responsive Top Bar */}
             <header className="stepd-topbar px-4 sm:px-6 lg:px-8">
-                <div className="mx-auto max-w-6xl flex items-center justify-between gap-4">
+                <div className="mx-auto max-w-[1120px] flex items-center justify-between gap-4">
                     <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
 
-                    {/* Desktop / iPad Landscape Navigation */}
-                    <nav aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'} className="hidden md:flex items-center gap-1 rounded-full bg-slate-100/90 p-1">
+                    {/* Desktop / iPad Segmented Navigation */}
+                    <nav
+                        aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'}
+                        className="hidden md:flex items-center gap-1 rounded-full bg-slate-900/[0.045] p-1"
+                    >
                         <button
                             type="button"
                             aria-current="page"
-                            className={`h-9 px-4 rounded-full bg-white text-blue-600 text-sm font-semibold shadow-sm ${tapClass}`}
+                            className={`h-9 px-4 rounded-full bg-white text-[#0f2942] text-sm font-semibold shadow-[0_1px_4px_rgba(15,41,66,0.08)] ${tapClass}`}
                         >
                             {isTh ? 'หน้าหลัก' : 'Home'}
                         </button>
                         <button
                             type="button"
                             onClick={() => navigate('/therapy')}
-                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors ${tapClass}`}
+                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-[#0f2942] text-sm font-medium transition-colors ${tapClass}`}
                         >
                             {isTh ? 'กายภาพบำบัด' : 'Therapy'}
                         </button>
                         <button
                             type="button"
-                            onClick={() => navigate('/profile')}
-                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors ${tapClass}`}
+                            onClick={() => navigate('/history')}
+                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-[#0f2942] text-sm font-medium transition-colors ${tapClass}`}
                         >
-                            {isTh ? 'โปรไฟล์' : 'Profile'}
+                            {isTh ? 'ประวัติการฝึก' : 'History'}
                         </button>
                         <button
                             type="button"
                             onClick={() => navigate('/settings')}
-                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors ${tapClass}`}
+                            className={`h-9 px-4 rounded-full text-slate-600 hover:text-[#0f2942] text-sm font-medium transition-colors ${tapClass}`}
                         >
                             {isTh ? 'ตั้งค่า' : 'Settings'}
                         </button>
                     </nav>
 
+                    {/* Right Utility Controls */}
                     <div className="flex items-center gap-2">
-                        {/* Compact profile pill on md+ */}
+                        <button
+                            type="button"
+                            onClick={() => navigate('/device-connection')}
+                            className={`hidden md:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${
+                                isConnected
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/75'
+                            } ${tapClass}`}
+                        >
+                            <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                            {isConnected
+                                ? (isTh ? `เซนเซอร์ ${connectedCount} ตัว` : `${connectedCount} ready`)
+                                : (isTh ? 'เชื่อมเซนเซอร์' : 'Connect Sensor')}
+                        </button>
+
                         <button
                             type="button"
                             onClick={() => navigate('/profile')}
-                            className={`hidden md:inline-flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-slate-100/80 hover:bg-slate-200/70 transition-colors ${tapClass}`}
+                            title={displayName}
+                            aria-label={isTh ? 'โปรไฟล์' : 'Profile'}
+                            className={`hidden md:inline-flex items-center justify-center rounded-full hover:opacity-90 transition-opacity ${tapClass}`}
                         >
                             <Avatar src={avatarUrl} name={displayName} initials={initials} size="sm" />
-                            <span className="text-sm font-semibold text-slate-800 max-w-[140px] truncate">{displayName}</span>
                         </button>
 
                         {!isKiosk && (
@@ -233,25 +339,24 @@ const Home = () => {
 
                         <button
                             type="button"
-                            className={`relative w-10 h-10 rounded-full text-slate-600 hover:bg-slate-100/80 flex items-center justify-center transition-colors ${tapClass}`}
+                            className={`relative w-9 h-9 rounded-full text-slate-600 hover:bg-slate-100/80 flex items-center justify-center transition-colors ${tapClass}`}
                             aria-label={isTh ? 'การแจ้งเตือน' : 'Notifications'}
                         >
-                            <Bell className="w-[21px] h-[21px]" />
-                            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                            <Bell className="w-[20px] h-[20px]" />
+                            <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
                         </button>
                     </div>
                 </div>
             </header>
 
-            <main className="flex-1 flex flex-col md:justify-center mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-4 pb-24 md:py-7 lg:py-8">
+            {/* Main Content: Natural Top-Down Rhythm */}
+            <main className="flex-1 mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8 pt-4 pb-24 md:pt-7 md:pb-10 space-y-4 sm:space-y-5 md:space-y-6">
                 {/* Phone-only compact greeting card */}
-                <article className="md:hidden rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 mb-3.5 flex items-center gap-3.5">
+                <article className="md:hidden rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 flex items-center gap-3.5">
                     <Avatar src={avatarUrl} name={displayName} initials={initials} />
                     <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-slate-500">
-                            {isTh ? 'สวัสดีคุณ' : 'Welcome back'}
-                        </p>
-                        <h1 className="text-lg font-bold tracking-tight truncate text-slate-900">
+                        <p className="text-xs font-medium text-slate-500">{timeGreeting}</p>
+                        <h1 className="text-lg font-bold tracking-tight truncate text-[#0f2942]">
                             {displayName}
                         </h1>
                     </div>
@@ -267,53 +372,53 @@ const Home = () => {
                     )}
                 </article>
 
-                {/* iPad Landscape / MacBook / TV greeting header */}
-                <div className="hidden md:flex items-end justify-between mb-5">
+                {/* Desktop / iPad Clean Editorial Greeting */}
+                <div className="hidden md:flex items-baseline justify-between gap-4">
                     <div>
-                        <p className="text-sm font-medium text-slate-500">
-                            {isTh ? 'สวัสดีคุณ' : 'Welcome back'}
+                        <p className="text-[13.5px] font-medium text-slate-500">
+                            {timeGreeting}
                         </p>
-                        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">
+                        <h1 className="text-[26px] lg:text-[28px] font-bold tracking-tight text-[#0f2942] leading-tight mt-0.5">
                             {displayName}
                         </h1>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => navigate('/device-connection')}
-                        className={`inline-flex items-center gap-2 h-10 px-4 rounded-full bg-white/90 ring-1 ring-slate-900/[0.06] shadow-sm text-sm font-semibold transition-colors hover:bg-white ${isConnected ? 'text-emerald-700' : 'text-slate-600'} ${tapClass}`}
-                    >
-                        <span className={`w-2.5 h-2.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                        {isConnected
-                            ? (isTh ? `เซนเซอร์พร้อม ${connectedCount} ตัว` : `${connectedCount} sensor ready`)
-                            : (isTh ? 'ยังไม่ได้เชื่อมเซนเซอร์' : 'No sensor connected')}
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
-                    </button>
+                    {formattedDate && (
+                        <p className="text-[13.5px] font-medium text-slate-500 shrink-0">
+                            {formattedDate}
+                        </p>
+                    )}
                 </div>
 
-                {/* Responsive Bento Grid: stacked on phones, balanced 12-col split on iPad/MacBook/TV */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4 lg:gap-5 items-stretch">
-                    {/* Hero Therapy Card (Left 7 cols on md+) */}
-                    <section className="md:col-span-7 relative overflow-hidden rounded-[26px] md:rounded-[30px] min-h-[176px] sm:min-h-[212px] md:min-h-[390px] xl:min-h-[430px] bg-gradient-to-br from-[#2563EB] via-[#329CF5] to-[#22C1B4] shadow-[0_14px_34px_rgba(37,99,235,0.22)] flex items-center md:items-end">
-                        <div className="relative z-10 w-full p-5 sm:p-7 md:p-8 lg:p-9 pr-[38%] sm:pr-[42%] md:pr-[44%] text-left flex flex-col justify-between md:h-full">
+                {/* ROW 1: Hero Therapy Card (7 cols) + Today's Overview Card (5 cols) */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+                    {/* Hero Card: True 2-column grid — illustration NEVER overlaps text or buttons */}
+                    <section className="md:col-span-7 relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1d5fd6] via-[#2574e8] to-[#3498e8] shadow-[0_12px_30px_rgba(29,95,214,0.18)] grid grid-cols-[1fr_114px] sm:grid-cols-[1fr_176px] md:grid-cols-[1fr_186px] lg:grid-cols-[1fr_224px] items-stretch">
+                        {/* Soft ambient highlight behind illustration */}
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_88%,rgba(255,255,255,0.22),transparent_58%)]"
+                        />
+
+                        {/* Left Column: Text & CTA Buttons */}
+                        <div className="relative z-10 min-w-0 p-5 sm:p-6 lg:p-7 flex flex-col justify-between gap-4">
                             <div>
-                                <span className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold backdrop-blur-sm mb-4">
-                                    <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-300' : 'bg-white/70'}`} />
-                                    {isConnected
-                                        ? (isTh ? `พร้อมฝึก · เซนเซอร์ ${connectedCount} ตัว` : `Ready · ${connectedCount} sensor`)
-                                        : (isTh ? 'กายภาพบำบัดประจำวัน' : 'Daily Rehabilitation')}
-                                </span>
-                                <h2 className="text-white text-[24px] sm:text-3xl md:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.12]">
+                                <p className="text-[12px] sm:text-[13px] font-medium tracking-wide text-white/80">
+                                    {isTh ? 'โปรแกรมฟื้นฟูประจำวัน' : 'Daily Rehabilitation'}
+                                </p>
+                                <h2 className="text-white text-[24px] sm:text-[28px] lg:text-[34px] font-bold tracking-tight leading-[1.15] mt-1">
                                     {isTh ? 'กายภาพบำบัด' : 'Therapy'}
                                 </h2>
-                                <p className="text-white/90 text-sm sm:text-base lg:text-lg mt-1.5 md:mt-2.5 leading-snug max-w-[26ch]">
-                                    {isTh ? 'ฝึกเดินและบริหารกล้ามเนื้อ 9 ท่า พร้อมโค้ชแนะนำแบบเรียลไทม์' : 'Guided walking & 9 interactive muscle exercises with live feedback'}
+                                <p className="text-white/90 text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] mt-2 leading-relaxed max-w-[30ch]">
+                                    {isTh
+                                        ? 'ฝึกเดินและบริหารกล้ามเนื้อ 9 ท่า พร้อมโค้ช AI แนะนำแบบเรียลไทม์'
+                                        : 'Guided walking & 9 interactive muscle exercises with live AI coaching'}
                                 </p>
                             </div>
 
-                            <div className="mt-4 md:mt-8 flex flex-wrap items-center gap-2.5">
+                            <div className="flex flex-wrap items-center gap-2.5 pt-1">
                                 <button
                                     type="button"
-                                    className={`inline-flex items-center justify-center gap-2 h-11 md:h-12 px-5 md:px-7 rounded-full bg-white text-blue-700 font-semibold text-[15px] md:text-base shadow-md hover:bg-sky-50 active:scale-[0.98] transition-all ${tapClass}`}
+                                    className={`inline-flex items-center justify-center gap-2 h-11 px-5 sm:px-6 rounded-full bg-white text-[#154db8] font-semibold text-[14.5px] sm:text-[15px] shadow-sm hover:bg-sky-50 active:scale-[0.98] transition-all ${tapClass}`}
                                     onClick={() => navigate('/therapy')}
                                 >
                                     <Play className="w-4 h-4 fill-current" aria-hidden="true" />
@@ -321,7 +426,7 @@ const Home = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    className={`hidden sm:inline-flex items-center justify-center gap-1.5 h-11 md:h-12 px-5 rounded-full bg-white/18 hover:bg-white/25 text-white font-medium text-sm md:text-[15px] backdrop-blur-sm transition-all ${tapClass}`}
+                                    className={`hidden sm:inline-flex items-center justify-center gap-1.5 h-11 px-5 rounded-full bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white font-medium text-[14px] backdrop-blur-sm active:scale-[0.98] transition-all ${tapClass}`}
                                     onClick={() => navigate('/walk-session')}
                                 >
                                     <Footprints className="w-4 h-4" />
@@ -330,91 +435,200 @@ const Home = () => {
                             </div>
                         </div>
 
-                        {heroImage ? (
-                            <img
-                                src={heroImage}
-                                alt=""
-                                className="absolute right-[-6px] md:right-2 lg:right-4 bottom-[-14px] md:bottom-[-18px] h-[94%] max-h-[168px] sm:h-[104%] sm:max-h-[244px] md:h-[88%] md:max-h-[340px] lg:h-[92%] lg:max-h-[385px] w-auto object-contain object-bottom pointer-events-none select-none drop-shadow-lg"
-                                onError={() => setHeroImage(null)}
-                            />
-                        ) : null}
+                        {/* Right Column: Dedicated Illustration Lane */}
+                        <div className="relative z-10 flex items-end justify-center self-end pt-3 pr-1.5 sm:pr-3 lg:pr-4">
+                            {heroImage ? (
+                                <img
+                                    src={heroImage}
+                                    alt=""
+                                    className="w-full max-h-[158px] sm:max-h-[214px] md:max-h-[224px] lg:max-h-[248px] object-contain object-bottom pointer-events-none select-none drop-shadow-[0_10px_20px_rgba(12,42,96,0.22)]"
+                                    onError={() => setHeroImage(null)}
+                                />
+                            ) : null}
+                        </div>
                     </section>
 
-                    {/* Right Column (Right 5 cols on md+): Today's Walk + 2x2 Quick Actions */}
-                    <div className="md:col-span-5 flex flex-col gap-3.5 sm:gap-4">
-                        {/* Today's Walk Summary Card */}
-                        <article className="rounded-[22px] md:rounded-[26px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-4 sm:p-5 flex items-center gap-4">
-                            <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
-                                <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-                                    <circle cx="32" cy="32" r={ringRadius} fill="none" stroke="#e2e8f0" strokeWidth="6" />
+                    {/* Today's Progress Summary Card */}
+                    <article className="md:col-span-5 rounded-[24px] md:rounded-[26px] bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_14px_rgba(15,41,66,0.05)] p-5 lg:p-6 flex flex-col justify-between">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-[13.5px] font-semibold text-slate-500">
+                                {isTh ? 'ความคืบหน้าวันนี้' : 'Today’s Progress'}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/history')}
+                                className={`inline-flex items-center gap-0.5 text-[13px] font-semibold text-blue-600 hover:text-blue-700 ${tapClass}`}
+                            >
+                                {isTh ? 'ดูประวัติ' : 'History'}
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Steps Progress Ring + Readout */}
+                        <div className="flex items-center gap-4 my-4">
+                            <div className="relative w-[74px] h-[74px] shrink-0 flex items-center justify-center">
+                                <svg className="w-[74px] h-[74px] -rotate-90" viewBox="0 0 74 74" aria-hidden="true">
+                                    <circle cx="37" cy="37" r={ringRadius} fill="none" stroke="#e9f0f6" strokeWidth="7" />
                                     <circle
-                                        cx="32"
-                                        cy="32"
+                                        cx="37"
+                                        cy="37"
                                         r={ringRadius}
                                         fill="none"
                                         stroke="#10b981"
-                                        strokeWidth="6"
+                                        strokeWidth="7"
                                         strokeLinecap="round"
                                         strokeDasharray={ringCircumference}
                                         strokeDashoffset={ringOffset}
                                         className="transition-all duration-500"
                                     />
                                 </svg>
-                                <span className="absolute text-xs font-bold tabular-nums text-emerald-700">
+                                <span className="absolute text-[13px] font-bold tabular-nums text-emerald-700">
                                     {Math.round(stepsPercentage)}%
                                 </span>
                             </div>
 
                             <div className="min-w-0 flex-1">
-                                <p className="text-xs font-medium text-slate-500">
-                                    {isTh ? 'ก้าวเดินวันนี้' : 'Today’s Walk'}
+                                <p className="text-xs font-medium text-slate-400">
+                                    {isTh ? 'ก้าวเดินวันนี้' : 'Steps today'}
                                 </p>
-                                <p className="text-2xl font-bold tabular-nums leading-tight text-slate-900 mt-0.5">
+                                <p className="text-[28px] font-bold tabular-nums leading-tight text-[#0f2942] mt-0.5">
                                     {stepsProgress.current.toLocaleString()}
                                     <span className="text-sm font-medium text-slate-400">
                                         {' '}/ {stepsProgress.target.toLocaleString()} {isTh ? 'ก้าว' : 'steps'}
                                     </span>
                                 </p>
-                                <p className="text-xs text-slate-500 mt-1">
+                                <p className="text-[12.5px] text-slate-500 mt-1">
                                     {remainingSteps > 0
                                         ? (isTh ? `อีก ${remainingSteps.toLocaleString()} ก้าวจะถึงเป้าหมาย` : `${remainingSteps.toLocaleString()} steps to daily goal`)
                                         : (isTh ? 'ครบเป้าหมายวันนี้แล้ว!' : 'Daily goal reached!')}
                                 </p>
                             </div>
-                        </article>
+                        </div>
 
-                        {/* 2x2 Quick Action Cards */}
-                        <section className="flex-1 grid grid-cols-2 gap-3 sm:gap-3.5">
-                            {quickActions.map((action) => {
-                                const Icon = action.icon;
-                                return (
-                                    <button
-                                        key={action.key}
-                                        type="button"
-                                        onClick={action.onClick}
-                                        className={`rounded-[22px] md:rounded-[24px] bg-white/95 hover:bg-white ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] hover:shadow-[0_6px_20px_rgba(15,41,66,0.08)] ${tapClass} min-h-[124px] md:min-h-[132px] p-4 sm:p-5 text-left flex flex-col items-start justify-between gap-3 active:scale-[0.98] transition-all`}
-                                    >
-                                        <div className={`relative w-11 h-11 rounded-2xl flex items-center justify-center ${action.iconWrap}`}>
-                                            <Icon className="w-[22px] h-[22px]" aria-hidden="true" />
-                                            {action.connected ? (
-                                                <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
-                                            ) : null}
-                                        </div>
-                                        <div>
-                                            <p className="text-[16px] font-semibold leading-snug text-slate-900">{action.title}</p>
-                                            <p className={`text-[13px] mt-0.5 leading-snug ${action.subColor}`}>
-                                                {action.subtitle}
-                                            </p>
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                        </section>
-                    </div>
+                        {/* Unified 3-Metric Strip */}
+                        <div className="grid grid-cols-3 divide-x divide-slate-100 pt-3.5 border-t border-slate-100 text-center">
+                            <div className="px-1">
+                                <p className="text-[17px] font-bold tabular-nums text-[#0f2942]">
+                                    {therapyStats.today}/{DAILY_EXERCISE_GOAL}
+                                </p>
+                                <p className="text-[11.5px] font-medium text-slate-500 mt-0.5">
+                                    {isTh ? 'ท่าฝึกวันนี้' : 'Exercises'}
+                                </p>
+                            </div>
+                            <div className="px-1">
+                                <p className="text-[17px] font-bold tabular-nums text-[#0f2942]">
+                                    {therapyStats.streak}
+                                    <span className="text-xs font-medium text-slate-400 ml-0.5">
+                                        {isTh ? 'วัน' : 'd'}
+                                    </span>
+                                </p>
+                                <p className="text-[11.5px] font-medium text-slate-500 mt-0.5">
+                                    {isTh ? 'ต่อเนื่อง' : 'Streak'}
+                                </p>
+                            </div>
+                            <div className="px-1">
+                                <p className="text-[17px] font-bold tabular-nums text-[#0f2942]">
+                                    {therapyStats.points.toLocaleString()}
+                                </p>
+                                <p className="text-[11.5px] font-medium text-slate-500 mt-0.5">
+                                    {isTh ? 'แต้มสะสม' : 'Points'}
+                                </p>
+                            </div>
+                        </div>
+                    </article>
                 </div>
+
+                {/* ROW 2 (iPad / MacBook / TV): Quick-Start Featured Exercises */}
+                <section className="hidden md:block space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                        <h2 className="text-[17px] lg:text-[18px] font-bold tracking-tight text-[#0f2942]">
+                            {isTh ? 'เริ่มฝึกได้ทันที' : 'Quick Start'}
+                        </h2>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/therapy')}
+                            className={`inline-flex items-center gap-0.5 text-[13.5px] font-semibold text-blue-600 hover:text-blue-700 ${tapClass}`}
+                        >
+                            {isTh ? 'ดูทั้งหมด 10 ท่า' : 'View all 10 exercises'}
+                            <ChevronRight className="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        {featuredExercises.map((item) => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={item.onClick}
+                                className={`group rounded-[22px] bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_12px_rgba(15,41,66,0.045)] hover:shadow-[0_10px_24px_rgba(15,41,66,0.09)] hover:-translate-y-0.5 active:translate-y-0 transition-all p-4 text-left flex flex-col justify-between gap-3 ${tapClass}`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div
+                                        className={`w-12 h-12 rounded-[14px] ${item.tint} p-1.5 flex items-center justify-center shrink-0 [&>svg]:w-full [&>svg]:h-full`}
+                                        dangerouslySetInnerHTML={{ __html: GAME_ART[item.id] || '' }}
+                                    />
+                                    <span className="w-8 h-8 rounded-full bg-slate-100/90 text-slate-500 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors shrink-0">
+                                        <ArrowUpRight className="w-4 h-4" />
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <p className="text-[15.5px] font-bold text-[#0f2942] leading-snug">
+                                        {item.name}
+                                    </p>
+                                    <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug">
+                                        {item.action}
+                                    </p>
+                                </div>
+
+                                <div className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#eef5fb] px-2.5 py-1.5 text-[12px] font-semibold text-[#1e4b6e]">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                                    <span className="truncate">{item.placement}</span>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
+                {/* ROW 3: Sleek Horizontal Quick Tools (2x2 on phones, 4-col bar on lg+) */}
+                <section className="space-y-3">
+                    <h2 className="hidden md:block text-[17px] lg:text-[18px] font-bold tracking-tight text-[#0f2942]">
+                        {isTh ? 'เครื่องมือและรายงาน' : 'Tools & Reports'}
+                    </h2>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                        {quickActions.map((action) => {
+                            const Icon = action.icon;
+                            return (
+                                <button
+                                    key={action.key}
+                                    type="button"
+                                    onClick={action.onClick}
+                                    className={`group rounded-[20px] bg-white/95 hover:bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_10px_rgba(15,41,66,0.04)] hover:shadow-[0_8px_20px_rgba(15,41,66,0.08)] p-3.5 sm:p-4 text-left flex flex-col sm:flex-row items-start sm:items-center gap-3 active:scale-[0.98] transition-all ${tapClass}`}
+                                >
+                                    <div className={`relative w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 ${action.iconWrap}`}>
+                                        <Icon className="w-[21px] h-[21px]" aria-hidden="true" />
+                                        {action.connected ? (
+                                            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                                        ) : null}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-[14.5px] sm:text-[15px] font-semibold leading-snug text-[#0f2942] truncate">
+                                            {action.title}
+                                        </p>
+                                        <p className={`text-[12.5px] mt-0.5 leading-snug truncate ${action.subColor}`}>
+                                            {action.subtitle}
+                                        </p>
+                                    </div>
+                                    <ChevronRight className="hidden sm:block w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
             </main>
 
-            {/* Phone-only Bottom Tab Bar (hidden on iPad landscape / MacBook / TV) */}
+            {/* Phone-only Bottom Tab Bar */}
             <nav
                 aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'}
                 className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/88 backdrop-blur-xl border-t border-slate-900/[0.06] pb-[env(safe-area-inset-bottom,0px)]"
