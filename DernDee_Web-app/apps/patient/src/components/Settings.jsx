@@ -226,6 +226,8 @@ const Settings = () => {
             deleteHelp: 'Permanently remove this account and stored records',
             about: 'About',
             version: 'App version',
+            developerMode: 'Developer mode',
+            developerModeHelp: 'Allow demo and simulated mode inside games without connecting a sensor',
             saved: 'Settings saved',
         }
         : {
@@ -254,6 +256,8 @@ const Settings = () => {
             deleteHelp: 'ลบบัญชีและข้อมูลที่เก็บไว้ถาวร',
             about: 'เกี่ยวกับแอป',
             version: 'เวอร์ชันแอป',
+            developerMode: 'โหมดผู้พัฒนา',
+            developerModeHelp: 'เปิดใช้โหมดสาธิตและจำลองสัญญาณในเกมโดยไม่ต้องเชื่อมเซนเซอร์',
             saved: 'บันทึกแล้ว',
         };
 
@@ -435,6 +439,25 @@ const Settings = () => {
                     <div className="p-4 bg-gray-50 rounded-xl flex items-center justify-between">
                         <span className="text-sm sm:text-base font-semibold text-gray-800">{labels.version}</span>
                         <span className="text-sm text-gray-600">1.0.0</span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-4 p-4 bg-gray-50 rounded-xl">
+                        <div>
+                            <div className="text-sm sm:text-base font-semibold text-gray-800">{labels.developerMode}</div>
+                            <div className="text-xs sm:text-sm text-gray-600">{labels.developerModeHelp}</div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input
+                                type="checkbox"
+                                checked={Boolean(preferences.developerMode)}
+                                onChange={() => void persistPreferences({
+                                    ...preferences,
+                                    developerMode: !preferences.developerMode,
+                                })}
+                                className="sr-only peer"
+                            />
+                            <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
                     </div>
 
                     {/* Subtle collapsible StepD Box Wi-Fi bridge inside Settings */}

@@ -1334,6 +1334,7 @@ const FreeWalkSession = () => {
       <SensorPlacementSheet
         open={showPlacement && !showConsent && !showStartTap}
         title={SENSOR_PLACEMENT_GUIDES.freeWalk.title}
+        note={SENSOR_PLACEMENT_GUIDES.freeWalk.note}
         body={SENSOR_PLACEMENT_GUIDES.freeWalk.body}
         images={SENSOR_PLACEMENT_GUIDES.freeWalk.images}
         onConnect={() => navigate('/device-connection', { state: { returnTo: '/walk-session' } })}

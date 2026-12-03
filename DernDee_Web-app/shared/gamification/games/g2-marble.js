@@ -12,7 +12,7 @@ import { leanVector } from '../core/signals.js';
 const REACHES = [1, 1.12, 1.25];
 let REACH = REACHES[0];
 const RP = 2.0, HOME_R = 0.13, SURF = 0, FLOOR = -0.5, FLOWER_S = 1.4;
-const POND_W = 18, POND_D = 13.5;   // wide enough for phones held sideways
+const POND_W = 28, POND_D = 28;   // full-bleed across both tall phones and wide screens
 const DIRS = [
   { a: 90, th: 'ไปข้างหน้า' }, { a: 0, th: 'ไปทางขวา' }, { a: 180, th: 'ไปทางซ้าย' },
   { a: 45, th: 'ไปหน้า–ขวา' }, { a: 135, th: 'ไปหน้า–ซ้าย' }, { a: 270, th: 'ไปข้างหลัง' },

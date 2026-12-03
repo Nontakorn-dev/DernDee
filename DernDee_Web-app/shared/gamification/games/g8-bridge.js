@@ -303,9 +303,9 @@ export default oneD({
   picto: { view: 'side', seat: 0.41, zoomFeet: true, pose: (s) => ({ ...SEATED, ankleR: 19 * s, kneeL: 84, kneeR: 84, shL: 18, shR: 18, elL: 62, elR: 62 }), muscle: ['shankR', 1] },
 
   build({ scene, burst, tweens, ripples, billboard, sfx }) {
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(40, 16, 80, 40), waterMaterial(0x5fb7c4, 1));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 64, 64, 44), waterMaterial(0x5fb7c4, 1));
     water.rotation.x = -Math.PI / 2;
-    water.position.z = 1;
+    water.position.z = 16;
     water.receiveShadow = true;
     scene.add(water);
 

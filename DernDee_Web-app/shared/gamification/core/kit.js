@@ -406,34 +406,34 @@ export function createScene(cfg) {
 
   let ground = null;
   if (cfg.ground != null) {
-    // soft "stage light" on the ground: brighter under the hero, darker toward the edges
+    // soft "stage light" on the ground: brighter under the hero, seamlessly extending past every portrait camera
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
+    c.width = 512; c.height = 256;
     const g2 = c.getContext('2d'), base = new THREE.Color(cfg.ground);
     const css = (col) => '#' + col.getHexString();
-    const grd = g2.createRadialGradient(256, 70, 0, 256, 70, 300);
+    const grd = g2.createRadialGradient(256, 62, 0, 256, 62, 260);
     grd.addColorStop(0, css(base.clone().offsetHSL(0, 0, 0.06)));
-    grd.addColorStop(0.35, css(base));
-    grd.addColorStop(1, css(base.clone().offsetHSL(0, 0.02, -0.1)));
+    grd.addColorStop(0.28, css(base));
+    grd.addColorStop(1, css(base.clone().offsetHSL(0, 0.02, -0.09)));
     g2.fillStyle = grd;
-    g2.fillRect(0, 0, 512, 128);
+    g2.fillRect(0, 0, 512, 256);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const gm = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
     gm.envMapIntensity = 0.2;
-    ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 16), gm);
+    ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 100), gm);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.z = 1;
+    ground.position.z = 26;
     ground.receiveShadow = true;
     scene.add(ground);
   }
 
   const layers = (cfg.layers || []).map((Lc) => {
-    const w = 90;
+    const w = 140;
     const ridge = new THREE.Shape();
-    ridge.moveTo(-w / 2, -14);
+    ridge.moveTo(-w / 2, -36);
     for (let i = 0; i <= 240; i++) { const x = -w / 2 + (i / 240) * w; ridge.lineTo(x, ridgeY(Lc, x)); }
-    ridge.lineTo(w / 2, -14);
+    ridge.lineTo(w / 2, -36);
     ridge.closePath();
     const shapes = [ridge, ...fringe(Lc)];
     (Lc.deco || []).forEach(([kind, x, s = 1]) => shapes.push(...DECO[kind](x, ridgeY(Lc, x), s)));

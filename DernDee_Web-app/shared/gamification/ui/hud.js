@@ -47,7 +47,7 @@ export class Hud {
   rel(rect) { const R = this.root.getBoundingClientRect(); return { left: rect.left - R.left, top: rect.top - R.top, width: rect.width, height: rect.height, right: rect.right - R.left, bottom: rect.bottom - R.top }; }
   size() { const R = this.root.getBoundingClientRect(); return { w: R.width, h: R.height }; }
 
-  mount(spec, { onBack, onStart, onSource, onHear, onPause, onInsets, onView, onSensors, source = 'sim', backend = '', level = 0, robot = null }, scope) {
+  mount(spec, { onBack, onStart, onSource, onHear, onPause, onInsets, onView, onSensors, source = 'sim', backend = '', level = 0, robot = null, developerMode = false }, scope) {
     this.scope = scope.child('hud');
     const r = this.root;
     r.innerHTML = '';
@@ -111,7 +111,7 @@ export class Hud {
     this.simple = new SimpleView(spec, { onPause: () => this.pauseCard('pause'), onStop: () => this.pauseCard('stop') });
     r.append(this.simple.el);
 
-    this.settings(gear, { onSource, backend });
+    this.settings(gear, { onSource, backend, developerMode });
 
     this.ringEl = h('div', 'ring pass', '<svg viewBox="0 0 128 128"><circle class="trk" cx="64" cy="64" r="54"/><circle class="prg" cx="64" cy="64" r="54" stroke-dasharray="339.3" stroke-dashoffset="339.3"/><text class="num" x="64" y="66"></text></svg>');
     this.rEls = { prg: this.ringEl.querySelector('.prg'), num: this.ringEl.querySelector('.num') };
@@ -158,18 +158,21 @@ export class Hud {
     this.root.hidden = true;
   }
 
-  // settings popover: view, sound + voice, signal source and the live trace
-  settings(btn, { onSource, backend }) {
+  // settings popover: view, sound + voice, and (in developer mode only) signal source switcher
+  settings(btn, { onSource, backend, developerMode = false }) {
     const t = getUiText(this.language);
     const pop = (this.pop = h('div', 'pop'));
     pop.hidden = true;
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', t.settings);
+    const signalBlock = developerMode
+      ? `<div class="pop-sec"><span>${t.signal}</span><div class="seg sig-seg three"><button data-s="device">${t.srcDevice}</button><button data-s="sim">${t.srcSim}</button><button data-s="manual">${t.srcManual}</button></div><div class="hint"></div></div>`
+      : '';
     pop.innerHTML = `
       <div class="pop-h">${t.settings}</div>
       <div class="pop-sec"><span>${t.viewMode}</span><div class="seg view-seg"><button data-v="game">${t.gameView}</button><button data-v="simple">${t.simpleView}</button></div></div>
       <div class="pop-row"><span>${t.soundVoice}</span><button class="switch" role="switch" aria-label="${t.soundVoice}"><i></i></button></div>
-      <div class="pop-sec"><span>${t.signal}</span><div class="seg sig-seg three"><button data-s="device">${t.srcDevice}</button><button data-s="sim">${t.srcSim}</button><button data-s="manual">${t.srcManual}</button></div><div class="hint"></div></div>
+      ${signalBlock}
       <canvas class="spark"></canvas>
       <div class="pop-meta"><i></i><span class="src"></span> · ${backend} · ${this.spec.channels.join(' · ')}</div>`;
     this.root.append(pop);
@@ -326,15 +329,15 @@ export class Hud {
     const cta = card.querySelector('.cta');
     cta.addEventListener('click', () => {
       if (cta.disabled) return;
-      cta.disabled = true;   // a double tap must not start two countdowns
       sfx.unlock();
+      if (onStart() === false) return;
+      cta.disabled = true;   // a double tap must not start two countdowns
       this.introCanvas = null;
       this.robot?.detach();
       this.robot = null;
       card.classList.add('out');
       this.root.classList.remove('intro-up');
       this.scope.timeout(() => { card.remove(); this.layout?.(); }, this.motion.reduced ? 0 : 350);
-      onStart();
     });
     const hear = card.querySelector('.hear');
     hear.addEventListener('click', () => { sfx.unlock(); onHear(); });

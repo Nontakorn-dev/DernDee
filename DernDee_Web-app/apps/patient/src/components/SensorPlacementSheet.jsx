@@ -53,6 +53,7 @@ const SensorPlacementSheet = ({
   body,
   note,
   images = [],
+  figure = null,
   connectLabel = 'ไปเชื่อมเซนเซอร์',
   onConnect,
   onClose,
@@ -134,9 +135,15 @@ const SensorPlacementSheet = ({
         </header>
 
         <div className="min-h-0 shrink overflow-y-auto px-5 py-2 sm:px-6 sm:py-3">
-          <SensorPlacementFigures images={images} title={title} />
+          {figure ? (
+            <figure className="overflow-hidden rounded-[1.6rem] bg-[#e8f4fb] p-4 sm:p-5">
+              {figure}
+            </figure>
+          ) : (
+            <SensorPlacementFigures images={images} title={title} />
+          )}
           {(note || body) ? (
-            <p className="mt-3 text-center text-[15px] leading-relaxed text-slate-500">
+            <p className="mt-3 text-center text-[15px] leading-relaxed text-slate-600">
               {note || body}
             </p>
           ) : null}

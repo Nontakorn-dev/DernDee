@@ -24,8 +24,8 @@ const SUMMARY_DELAY = 3;     // seconds of game time between the last rep and th
 // (start / replay) gets a child scope and fresh game-time tweens. Every delay inside a game runs
 // on game time (ctx.after), so it pauses with the game and disappears with the round.
 export class Runner {
-  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensors = null, language = 'th' }) {
-    Object.assign(this, { engine, hud, spec, onExit, level, input, scope, robot, sensors, onSessionComplete, onSensors, language });
+  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensorRequired = null, onSensors = null, language = 'th', developerMode = false }) {
+    Object.assign(this, { engine, hud, spec, onExit, level, input, scope, robot, sensors, onSessionComplete, onSensorRequired, onSensors, language, developerMode });
     this.state = 'intro';
     this.t = 0;
     this.demoT = 0;
@@ -34,12 +34,24 @@ export class Runner {
     this.session = null;
   }
 
-  // force-plate games have no BLE plate client yet: they run as a demo unless a host pushes
-  // plate channels (forceL / forceR) itself
+  // force-plate games have no BLE plate client yet: in developer mode they run as a demo unless a host pushes
+  // plate channels (forceL / forceR) itself. When developerMode is off, always stay in 'device' mode.
   get source() {
+    if (!this.developerMode) return 'device';
     const src = this.input.source;
     if (src === 'device' && this.spec.kit === 'plate') { const f = this.input.deviceFrame(); if (!f || f.segments) return prefs.mode; }
     return src;
+  }
+
+  hasRequiredSensors() {
+    if (this.deviceValue() != null) return true;
+    const roles = this.spec.signal?.roles;
+    const nodes = this.sensors?.summary?.()?.nodes || [];
+    if (!Array.isArray(roles) || !roles.length) return false;
+    return roles.every((group) => {
+      const choices = Array.isArray(group) ? group : [group];
+      return choices.some((role) => nodes.some((n) => n.state === 'connected' && n.role === role));
+    });
   }
 
   // a fresh world for the intro or a replay: scene, effects, tweens and the game's own objects
@@ -85,6 +97,7 @@ export class Runner {
       backend: engine.backend,
       level: this.level,
       source: this.source,
+      developerMode: this.developerMode,
       robot: this.robot,
       onBack: () => this.onExit(),
       onStart: () => this.start(),
@@ -137,6 +150,7 @@ export class Runner {
 
   // the user picked a source in settings; device without sensors opens the sensor sheet
   setSource(m) {
+    if (!this.developerMode && m !== 'device') return;
     if (m === 'device' && !this.input.live()) this.onSensors?.();
     if (m !== 'device') prefs.mode = m;
     this.input.set(m);
@@ -151,7 +165,11 @@ export class Runner {
   }
 
   start() {
-    if (this.state !== 'intro' && this.state !== 'done') return;   // one countdown at a time
+    if (this.state !== 'intro' && this.state !== 'done') return false;   // one countdown at a time
+    if (!this.developerMode && !this.hasRequiredSensors()) {
+      this.onSensorRequired?.(this.spec);
+      return false;
+    }
     this.state = 'count';
     voiceGuide.stop();
     this.engine.liftTo = 0;
@@ -161,6 +179,7 @@ export class Runner {
     // the countdown is the moment the patient is still in the start pose: take it as neutral
     if (this.source === 'device') this.sensors?.captureNeutral(2);
     this.keepAwake();
+    return true;
   }
 
   countdown(dt) {

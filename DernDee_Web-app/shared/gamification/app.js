@@ -14,8 +14,8 @@ import gamesList from './games/index.js';
 // opening another game right after closing one can never leave a half-open game behind.
 // `sensors` is the host's sensor hub (shared/sensor/sensorHub.js); the app never disposes it.
 export class GameApp {
-  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, deepLink = 'hash', patient = null, games = gamesList, activities = [], language = 'th' }) {
-    Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, deepLink, patient, games, language });
+  constructor(el, { scope, sensors, assetBase = '', motion, forceWebGL = false, onExit = null, onSessionComplete = null, onSensorRequired = null, deepLink = 'hash', patient = null, games = gamesList, activities = [], language = 'th', developerMode = false }) {
+    Object.assign(this, { el, scope, sensors, assetBase, motion, onExit, onSessionComplete, onSensorRequired, deepLink, patient, games, language, developerMode });
     this.releaseStream = null;
     this.state = 'boot';
     this.runner = null;
@@ -24,7 +24,7 @@ export class GameApp {
     this.stageEl = el.querySelector('.stage');
     this.engine = new Engine(this.stageEl, { forceWebGL, motion, onLost: () => this.gpuLost() });
     scope.add(() => this.engine.dispose());
-    this.input = createInputSource({ initial: prefs.mode });
+    this.input = createInputSource({ initial: developerMode ? prefs.mode : 'device' });
     scope.add(sensors.onFrame((f) => this.input.pushDevice(f)));
     this.hud = new Hud(el.querySelector('.hud'), { assetBase, motion, language });
     this.hub = new Hub(el.querySelector('.hub'), games, {
@@ -120,7 +120,9 @@ export class GameApp {
       robot: this.robot,
       sensors: this.sensors,
       language: this.language,
+      developerMode: this.developerMode,
       onSessionComplete: this.onSessionComplete,
+      onSensorRequired: this.onSensorRequired,
       onSensors: () => this.sheet.show(),
       onExit: () => this.request({ type: 'close' }),
     });

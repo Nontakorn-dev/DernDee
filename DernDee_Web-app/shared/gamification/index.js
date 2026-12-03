@@ -32,7 +32,7 @@ function liveMotion(scope) {
 
 export function createGamificationApp(container, {
   sensors, activities = [], assetBase = '', stylesheetUrl = 'styles.css', storagePrefix = 'rehab.', patient = null, onExit = null,
-  onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false, language = 'th',
+  onSessionComplete = null, onSensorRequired = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false, language = 'th', developerMode = false,
 } = {}) {
   if (!sensors) throw new Error('createGamificationApp needs the host sensor hub (options.sensors)');
   const scope = createScope('gamification');
@@ -72,7 +72,7 @@ export function createGamificationApp(container, {
     // wait for the stylesheet (layout maths need it), but never forever
     await Promise.race([loaded, scope.sleep(4000)]);
     if (scope.disposed) return null;
-    app = new GameApp(root, { scope, sensors, activities, assetBase, motion, forceWebGL, onExit, onSessionComplete, deepLink, patient: { ...(patient || {}), name: patientName }, language });
+    app = new GameApp(root, { scope, sensors, activities, assetBase, motion, forceWebGL, onExit, onSessionComplete, onSensorRequired, deepLink, patient: { ...(patient || {}), name: patientName }, language, developerMode });
     // registered after the app's own parts, so it runs first on dispose: an open game is closed (and a
     // partial set saved with its sensor list) and the sensor stream released
     scope.add(() => app.dispose());
