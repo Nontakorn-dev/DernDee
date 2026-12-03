@@ -74,6 +74,7 @@ export class Hud {
     const logo = h('img', 'appbar-logo');
     logo.src = this.assetBase + 'assets/stepd-logo.png';
     logo.alt = 'StepD';
+    this.repBadge = h('div', 'rep-badge', '<span></span>');
     this.srcChip = h('button', 'src-chip', '<i></i><span></span>');
     this.srcChip.setAttribute('aria-label', 'สถานะเซนเซอร์');
     this.srcChip.onclick = () => onSensors?.();
@@ -82,7 +83,7 @@ export class Hud {
     const pause = h('button', 'icon-btn', I.pause);
     pause.setAttribute('aria-label', 'หยุดพัก');
     pause.onclick = () => this.pauseCard('pause');
-    bar.append(back, logo, h('div', 'spacer'), this.srcChip, gear, pause);
+    bar.append(back, logo, this.repBadge, h('div', 'spacer'), this.srcChip, gear, pause);
 
     const stats = h('div', 'stats');
     this.progEl = h('section', 'stat stat-progress', `
@@ -220,7 +221,7 @@ export class Hud {
     const cls = 'src-chip ' + (dev ? (s?.live ? 'ok' : 'warn') : 'demo');
     if (c.className !== cls) c.className = cls;
     const bat = s?.lowestBattery != null ? ` ${s.lowestBattery}%` : '';
-    setText(c.querySelector('span'), dev ? (s?.live ? `เซนเซอร์พร้อม${bat}` : 'รอเซนเซอร์') : 'โหมดสาธิต');
+    setText(c.querySelector('span'), dev ? (s?.live ? `พร้อม${bat}` : 'รอเชื่อม') : 'สาธิต');
   }
 
   setView(v) {
@@ -471,7 +472,9 @@ export class Hud {
       this._pipDone = done;
     }
     setStyle(E.fill, 'width', (total ? (done / total) * 100 : 0) + '%');
-    setText(E.count, `${done}/${total} ${this.spec.unitWord || 'ครั้ง'}`);
+    const repLabel = `${done}/${total} ${this.spec.unitWord || 'ครั้ง'}`;
+    setText(E.count, repLabel);
+    setText(this.repBadge?.querySelector('span'), repLabel);
   }
 
   // portrait screens show one card: the live reading, swapped for the progress card for a while

@@ -124,7 +124,7 @@ export class Hub {
 
   paintCard(card) {
     const id = card.dataset.id, level = progress.level(id);
-    card.querySelector('.g-start').innerHTML = `${I.play}เริ่มด่าน ${level + 1}`;
+    card.querySelector('.g-start').innerHTML = `${I.play}เริ่ม`;
     card.querySelectorAll('.g-levels button').forEach((b) => {
       const l = +b.dataset.l, stars = progress.levelStars(id, l);
       b.setAttribute('aria-checked', String(l === level));

@@ -249,35 +249,37 @@ const Settings = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-4xl flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
-                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                         aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-6 h-6" />
+                        <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
-                    <div className="w-12" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <div className="w-10" />
                 </div>
             </header>
 
             <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-4xl mx-auto">
-                <div className="bg-gradient-to-br from-white via-sky-50 to-sky-100/80 border-2 border-sky-200 rounded-[28px] shadow-[0_8px_24px_rgba(15,41,66,0.07)] p-5 sm:p-6 mb-5">
-                    <div className="flex flex-col items-center text-center py-2">
-                        <div className="w-18 h-18 p-4 rounded-full bg-sky-100 border-4 border-white shadow-md flex items-center justify-center mb-3">
-                            <User className="w-9 h-9 text-blue-600" />
+                <div className="bg-white/95 ring-1 ring-slate-900/[0.05] rounded-[24px] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-5 mb-4">
+                    <div className="flex items-center gap-4">
+                        <div className="w-13 h-13 p-3 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center shrink-0">
+                            <User className="w-6 h-6" />
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-1">{labels.title}</h1>
-                        <p className="text-base sm:text-lg text-slate-600">{labels.subtitle}</p>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{labels.title}</h1>
+                            <p className="text-sm text-slate-500 mt-0.5">{labels.subtitle}</p>
+                        </div>
                         {(saving || message) && (
-                            <p className="mt-3 text-base font-bold text-blue-700">{saving ? 'กำลังบันทึก...' : labels.saved}</p>
-                        )}
-                        {error && (
-                            <p className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-base font-medium text-rose-700">{error}</p>
+                            <span className="text-xs font-semibold text-blue-600 bg-sky-50 px-3 py-1 rounded-full shrink-0">{saving ? 'กำลังบันทึก...' : labels.saved}</span>
                         )}
                     </div>
+                    {error && (
+                        <p className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2 text-sm font-medium text-rose-700">{error}</p>
+                    )}
                 </div>
 
                 <div className="bg-white border-2 border-blue-100 rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 mb-4">

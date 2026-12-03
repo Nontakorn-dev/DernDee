@@ -15,7 +15,7 @@
 }
 
 html {
-  font-size: 17px;
+  font-size: 16px;
   height: 100%;
   background-color: #d7e6f2;
   overscroll-behavior: none;
@@ -43,7 +43,7 @@ textarea {
 
 .stepd-page {
   min-height: 100dvh;
-  background: linear-gradient(180deg, #e5f0fa 0%, #d7e6f2 55%, #cce0f0 100%);
+  background: linear-gradient(180deg, #e4eff8 0%, #d7e6f2 55%, #d0e2f0 100%);
   color: #0f2942;
 }
 
@@ -51,18 +51,23 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(186, 214, 238, 0.8);
-  box-shadow: 0 2px 12px rgba(15, 41, 66, 0.05);
-  padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
-  padding-bottom: 0.65rem;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(15, 41, 66, 0.06);
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+  padding-bottom: 0.5rem;
 }
 
 html:not(.dark) .stepd-page .shadow-2xl,
 html:not(.dark) .stepd-page .shadow-xl {
-  box-shadow: 0 8px 24px rgba(15, 41, 66, 0.07) !important;
+  box-shadow: 0 2px 14px rgba(15, 41, 66, 0.06) !important;
+}
+
+html:not(.dark) .stepd-page .border-2.border-blue-100,
+html:not(.dark) .stepd-page .border-2.border-blue-200 {
+  border-width: 1px !important;
+  border-color: rgba(15, 41, 66, 0.06) !important;
 }
 
 html.dark {

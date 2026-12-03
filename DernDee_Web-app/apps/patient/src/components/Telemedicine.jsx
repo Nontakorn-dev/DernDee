@@ -284,40 +284,40 @@ const Telemedicine = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6 flex-shrink-0">
-                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
-                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                         aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-6 h-6" />
+                        <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
-                    <div className="w-12" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <div className="w-10" />
                 </div>
             </header>
 
             <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] min-h-0">
                 {!selectedDoctor ? (
-                    <div className="flex-1 bg-white rounded-[28px] border-2 border-sky-200 shadow-[0_8px_24px_rgba(15,41,66,0.07)] p-6 sm:p-8 flex flex-col items-center justify-center text-center">
-                        <div className="w-20 h-20 rounded-full bg-sky-100 text-blue-600 flex items-center justify-center mb-4">
-                            <MessageCircle className="w-10 h-10" />
+                    <div className="flex-1 bg-white/95 rounded-[24px] ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+                        <div className="w-14 h-14 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3.5">
+                            <MessageCircle className="w-7 h-7" />
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">ยังไม่ได้เชื่อมกับแพทย์</h1>
-                        <p className="mt-3 max-w-xl text-base sm:text-lg text-slate-600">
-                            ส่งรหัสผู้ป่วยด้านล่างให้แพทย์หรือนักกายภาพเพิ่มในระบบ เพื่อเริ่มพูดคุยผ่านแชทนี้
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">ยังไม่ได้เชื่อมกับแพทย์</h1>
+                        <p className="mt-2 max-w-md text-sm sm:text-base text-slate-500">
+                            ส่งรหัสผู้ป่วยด้านล่างให้แพทย์หรือนักกายภาพเพิ่มในระบบ เพื่อเริ่มพูดคุย
                         </p>
-                        <div className="mt-6 w-full max-w-xl rounded-2xl bg-sky-50 px-5 py-4 text-left border-2 border-sky-200">
-                            <p className="text-sm font-bold text-blue-700">รหัสผู้ป่วย (Patient ID)</p>
-                            <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <p className="break-all font-mono text-base font-semibold text-slate-800">{user?.uid || '-'}</p>
+                        <div className="mt-5 w-full max-w-md rounded-2xl bg-slate-50 px-4 py-3.5 text-left ring-1 ring-slate-200/80">
+                            <p className="text-xs font-semibold text-slate-500">รหัสผู้ป่วย</p>
+                            <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <p className="break-all font-mono text-sm font-medium text-slate-800">{user?.uid || '-'}</p>
                                 <button
                                     type="button"
                                     onClick={handleCopyPatientId}
-                                    className="min-h-[48px] inline-flex w-fit items-center gap-2 rounded-full border-2 border-sky-300 bg-white px-5 py-2 text-base font-bold text-blue-700 transition-colors hover:bg-sky-50"
+                                    className="h-9 inline-flex w-fit items-center gap-1.5 rounded-full bg-white ring-1 ring-slate-200 px-3.5 text-xs font-semibold text-blue-600 hover:bg-sky-50 transition-colors"
                                 >
-                                    {copiedPatientId ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
+                                    {copiedPatientId ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                                     <span>{copiedPatientId ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}</span>
                                 </button>
                             </div>

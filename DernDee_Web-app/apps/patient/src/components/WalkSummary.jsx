@@ -171,17 +171,17 @@ const WalkSummary = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
-                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                         aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-6 h-6" />
+                        <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
-                    <div className="w-12" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <div className="w-10" />
                 </div>
             </header>
 

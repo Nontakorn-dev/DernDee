@@ -20,10 +20,10 @@ import { ASSIGNABLE_ROLES, ROLE_LABEL_TH } from '@shared/sensor/roles.js';
 import { useSensorSummary } from '@shared/hooks/useSensorSummary.js';
 
 const STATE_STYLE = {
-    connected: { text: 'เชื่อมต่อแล้ว', className: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
-    connecting: { text: 'กำลังเชื่อมต่อ…', className: 'bg-sky-50 text-sky-800 border-sky-300' },
-    reconnecting: { text: 'เชื่อมต่อใหม่…', className: 'bg-amber-50 text-amber-800 border-amber-300' },
-    idle: { text: 'รอเชื่อมต่อ', className: 'bg-slate-100 text-slate-700 border-slate-300' },
+    connected: { text: 'เชื่อมต่อแล้ว', className: 'bg-emerald-50 text-emerald-700' },
+    connecting: { text: 'กำลังเชื่อมต่อ…', className: 'bg-sky-50 text-sky-700' },
+    reconnecting: { text: 'เชื่อมต่อใหม่…', className: 'bg-amber-50 text-amber-700' },
+    idle: { text: 'รอเชื่อมต่อ', className: 'bg-slate-100 text-slate-600' },
 };
 
 const FAULT_TEXT = {
@@ -36,13 +36,13 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
     const connecting = node.state === 'connecting' || node.state === 'reconnecting';
     const isBoxNode = node.transport === 'stepd-box';
     return (
-        <div className="bg-white rounded-[28px] border-2 border-sky-200 shadow-[0_8px_24px_rgba(15,41,66,0.07)] p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="bg-white/95 rounded-[22px] ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3 mb-3.5">
                 <div className="min-w-0">
-                    <p className="text-xl sm:text-2xl font-bold text-slate-900 truncate">{node.name}</p>
-                    <span className={`mt-2 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 text-sm sm:text-base font-bold ${state.className}`}>
-                        {connecting && <Loader2 className="w-4 h-4 animate-spin" />}
-                        {node.live && !connecting && <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-label="กำลังส่งข้อมูล" />}
+                    <p className="text-[17px] font-semibold text-slate-900 truncate">{node.name}</p>
+                    <span className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${state.className}`}>
+                        {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        {node.live && !connecting && <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label="กำลังส่งข้อมูล" />}
                         {state.text}
                     </span>
                 </div>
@@ -50,23 +50,23 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                     <button
                         type="button"
                         onClick={() => onRemove(node.id)}
-                        className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center shrink-0"
+                        className="w-9 h-9 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 transition-colors"
                         title="ลบเซนเซอร์"
                         aria-label="ลบเซนเซอร์"
                     >
-                        <Trash2 className="w-5 h-5" />
+                        <Trash2 className="w-[18px] h-[18px]" />
                     </button>
                 )}
             </div>
 
-            <label className="block text-base font-semibold text-slate-700 mb-2" htmlFor={`role-${node.id}`}>
-                ตำแหน่งที่ติดเซนเซอร์
+            <label className="block text-xs font-medium text-slate-500 mb-1.5" htmlFor={`role-${node.id}`}>
+                ตำแหน่งที่ติด
             </label>
             <select
                 id={`role-${node.id}`}
                 value={node.role || ''}
                 onChange={(event) => onRole(node.id, event.target.value || null)}
-                className="w-full min-h-[56px] rounded-2xl border-2 border-sky-200 bg-sky-50/70 px-4 py-3 text-lg font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full h-11 rounded-xl border border-slate-200/90 bg-slate-50 px-3.5 text-[15px] font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
             >
                 <option value="">— เลือกตำแหน่ง —</option>
                 {ASSIGNABLE_ROLES.map((role) => (
@@ -74,25 +74,25 @@ function SensorCard({ node, onRole, onIdentify, onRemove }) {
                 ))}
             </select>
 
-            <div className="flex flex-wrap items-center gap-3 mt-4 text-base font-semibold text-slate-700">
+            <div className="flex flex-wrap items-center gap-3 mt-3.5 text-sm font-medium text-slate-600">
                 {node.battery != null && (
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 ${node.lowBattery ? 'text-rose-600 border-rose-200 bg-rose-50' : ''}`}>
-                        <Battery className="w-5 h-5" /> แบต {node.battery}%
+                    <span className={`inline-flex items-center gap-1.5 ${node.lowBattery ? 'text-rose-600' : ''}`}>
+                        <Battery className="w-4 h-4" /> {node.battery}%
                     </span>
                 )}
                 <button
                     type="button"
                     onClick={() => onIdentify(node.id)}
                     disabled={node.state !== 'connected'}
-                    className="ml-auto min-h-[48px] inline-flex items-center gap-2 rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-2 text-base font-bold text-sky-800 hover:bg-sky-100 disabled:opacity-40"
+                    className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-40 transition-colors"
                 >
-                    <Radio className="w-5 h-5" /> กะพริบไฟ
+                    <Radio className="w-3.5 h-3.5" /> กะพริบไฟ
                 </button>
             </div>
 
             {node.fault && (
-                <p className="mt-3 flex items-center gap-2 rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-base font-semibold text-rose-700">
-                    <AlertCircle className="w-5 h-5 flex-shrink-0" /> {FAULT_TEXT[node.fault]}
+                <p className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" /> {FAULT_TEXT[node.fault]}
                 </p>
             )}
         </div>
@@ -183,27 +183,27 @@ const DeviceConnection = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-4xl flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate(returnTo)}
-                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center"
+                        className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                         aria-label="ย้อนกลับ"
                     >
-                        <ArrowLeft className="w-6 h-6" />
+                        <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
-                    <div className="w-12" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <div className="w-10" />
                 </div>
             </header>
 
-            <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4">
+                <div className="flex items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                            เชื่อมต่อเซนเซอร์
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                            เซนเซอร์ StepD
                         </h1>
-                        <p className="text-base sm:text-lg text-slate-700 font-medium mt-1">
+                        <p className="text-sm text-slate-500 mt-0.5">
                             เชื่อมต่อแล้ว {summary.connected} จาก {summary.nodes.length} ตัว
                         </p>
                     </div>
@@ -211,36 +211,36 @@ const DeviceConnection = () => {
                         type="button"
                         onClick={pair}
                         disabled={!support.ok || pairing}
-                        className="w-full sm:w-auto min-h-[58px] inline-flex items-center justify-center gap-2.5 rounded-full bg-blue-600 px-7 py-3 text-lg font-extrabold text-white shadow-[0_8px_22px_rgba(37,99,235,0.28)] hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all"
+                        className="h-11 inline-flex items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all shrink-0"
                     >
-                        {pairing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-6 h-6" />}
+                        {pairing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                         เพิ่มเซนเซอร์
                     </button>
                 </div>
 
                 {!support.ok && (
-                    <div className="flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-base text-amber-900 font-semibold">
-                        <AlertCircle className="w-6 h-6 flex-shrink-0 mt-0.5" /> {support.reason}
+                    <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 ring-1 ring-amber-200/80 p-3.5 text-sm text-amber-900 font-medium">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600" /> {support.reason}
                     </div>
                 )}
                 {error && (
-                    <div className="flex items-start gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 text-base text-rose-800 font-semibold">
-                        <AlertCircle className="w-6 h-6 flex-shrink-0 mt-0.5" /> {error}
+                    <div className="flex items-start gap-2.5 rounded-2xl bg-rose-50 ring-1 ring-rose-200/80 p-3.5 text-sm text-rose-800 font-medium">
+                        <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-rose-600" /> {error}
                     </div>
                 )}
 
                 {summary.nodes.length === 0 ? (
-                    <div className="rounded-[28px] border-2 border-dashed border-sky-300 bg-white/85 p-10 text-center shadow-[0_6px_20px_rgba(15,41,66,0.05)]">
-                        <div className="w-16 h-16 mx-auto rounded-full bg-sky-100 text-blue-600 flex items-center justify-center mb-4">
-                            <Bluetooth className="w-9 h-9" />
+                    <div className="rounded-[24px] bg-white/85 ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.04)] px-6 py-12 text-center">
+                        <div className="w-12 h-12 mx-auto rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3">
+                            <Bluetooth className="w-6 h-6" />
                         </div>
-                        <p className="text-xl font-bold text-slate-900">ยังไม่มีเซนเซอร์</p>
-                        <p className="text-base sm:text-lg text-slate-600 mt-1.5">
-                            เปิดสวิตช์เซนเซอร์ แล้วกดปุ่ม “เพิ่มเซนเซอร์” ด้านบน
+                        <p className="text-base font-semibold text-slate-900">ยังไม่มีเซนเซอร์</p>
+                        <p className="text-sm text-slate-500 mt-1">
+                            เปิดสวิตช์เซนเซอร์ แล้วแตะ “เพิ่มเซนเซอร์”
                         </p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {summary.nodes.map((node) => (
                             <SensorCard
                                 key={node.id}
@@ -258,9 +258,9 @@ const DeviceConnection = () => {
                         <button
                             type="button"
                             onClick={() => navigate(returnTo === '/home' ? '/therapy' : returnTo)}
-                            className="w-full sm:w-auto min-h-[60px] inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 px-8 py-3.5 text-xl font-extrabold text-white shadow-[0_10px_24px_rgba(16,185,129,0.28)] active:scale-[0.98] transition-all"
+                            className="w-full sm:w-auto h-12 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 text-[15px] font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition-all"
                         >
-                            ไปเริ่มฝึกเลย <ArrowRight className="w-6 h-6" />
+                            ไปฝึกต่อ <ArrowRight className="w-4 h-4" />
                         </button>
                     </div>
                 )}
@@ -268,56 +268,56 @@ const DeviceConnection = () => {
 
             {/* Native Bluetooth scanner sheet */}
             {scanOpen && (
-                <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                    <div className="w-full max-w-md rounded-[30px] bg-white shadow-2xl border-2 border-sky-200 p-5 sm:p-6 max-h-[82vh] flex flex-col">
-                        <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-                            <div className="flex items-center gap-2.5">
-                                <Bluetooth className="w-6 h-6 text-blue-600" />
-                                <h2 className="text-xl font-extrabold text-slate-900">เลือกเซนเซอร์ StepD</h2>
+                <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                    <div className="w-full max-w-md rounded-[26px] bg-white shadow-2xl p-5 max-h-[80vh] flex flex-col">
+                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                            <div className="flex items-center gap-2">
+                                <Bluetooth className="w-5 h-5 text-blue-600" />
+                                <h2 className="text-[17px] font-bold text-slate-900">เลือกเซนเซอร์ StepD</h2>
                             </div>
                             <button
                                 type="button"
                                 onClick={closeNativeScan}
-                                className="w-10 h-10 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center"
+                                className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center"
                                 aria-label="ปิด"
                             >
-                                <X className="w-5 h-5" />
+                                <X className="w-4 h-4" />
                             </button>
                         </div>
 
-                        <div className="mt-3.5 flex items-center justify-between gap-2 text-base">
-                            <div className="flex items-center gap-2 font-semibold text-blue-700">
-                                {scanning && <Loader2 className="w-5 h-5 animate-spin flex-shrink-0" />}
+                        <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                            <div className="flex items-center gap-2 font-medium text-blue-600">
+                                {scanning && <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />}
                                 <span>{scanning ? 'กำลังค้นหา…' : 'พร้อมค้นหา'}</span>
                             </div>
                             <button
                                 type="button"
                                 onClick={runNativeScan}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2 text-sm font-bold text-blue-700 hover:bg-sky-100"
+                                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
                             >
-                                <RefreshCw className="w-4 h-4" /> ค้นหาใหม่
+                                <RefreshCw className="w-3.5 h-3.5" /> ค้นหาใหม่
                             </button>
                         </div>
 
                         {scanError && (
-                            <div className="mt-3.5 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-800">
+                            <div className="mt-3 rounded-2xl bg-rose-50 p-3.5 text-sm font-medium text-rose-700">
                                 <p className="flex items-start gap-2">
-                                    <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                                    <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                                     <span>{scanError}</span>
                                 </p>
                                 <button
                                     type="button"
                                     onClick={() => hub.openNativeSettings()}
-                                    className="mt-3 min-h-[46px] inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white"
+                                    className="mt-2.5 h-9 inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-semibold text-white"
                                 >
-                                    <Settings className="w-4 h-4" /> เปิดตั้งค่าบลูทูธ
+                                    <Settings className="w-3.5 h-3.5" /> เปิดตั้งค่าบลูทูธ
                                 </button>
                             </div>
                         )}
 
-                        <div className="mt-4 flex-1 overflow-y-auto space-y-3 min-h-[160px]">
+                        <div className="mt-3.5 flex-1 overflow-y-auto space-y-2 min-h-[140px]">
                             {foundDevices.length === 0 ? (
-                                <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/50 p-7 text-center text-base text-slate-600">
+                                <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">
                                     เปิดสวิตช์เซนเซอร์ใกล้ๆ เครื่อง แล้วรอสักครู่…
                                 </div>
                             ) : (
@@ -326,12 +326,10 @@ const DeviceConnection = () => {
                                         key={dev.id}
                                         type="button"
                                         onClick={() => handleSelectScannedDevice(dev)}
-                                        className="w-full min-h-[68px] rounded-2xl border-2 border-sky-200 bg-sky-50/70 hover:bg-sky-100 px-4 py-3.5 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-all"
+                                        className="w-full rounded-2xl bg-slate-50 hover:bg-sky-50 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
                                     >
-                                        <div className="min-w-0">
-                                            <p className="text-lg font-bold text-slate-900 truncate">{dev.name}</p>
-                                        </div>
-                                        <span className="shrink-0 rounded-full bg-blue-600 px-5 py-2.5 text-base font-bold text-white shadow-sm">
+                                        <p className="text-[15px] font-semibold text-slate-900 truncate">{dev.name}</p>
+                                        <span className="shrink-0 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white">
                                             เชื่อมต่อ
                                         </span>
                                     </button>

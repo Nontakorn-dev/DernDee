@@ -214,41 +214,41 @@ const History = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
-                        className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center justify-center transition-colors"
+                        className="w-10 h-10 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                         aria-label="กลับหน้าหลัก"
                     >
-                        <ArrowLeft className="w-6 h-6" />
+                        <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepDee" className="h-10 sm:h-11 object-contain" />
-                    <div className="w-12" />
+                    <img src={stepdeeLogo} alt="StepDee" className="h-8 sm:h-9 object-contain" />
+                    <div className="w-10" />
                 </div>
             </header>
 
             {/* Main Content */}
-            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2rem,env(safe-area-inset-bottom))] max-w-7xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2rem,env(safe-area-inset-bottom))] max-w-5xl mx-auto">
                 {/* Title Section */}
-                <div className="mb-5 sm:mb-6">
-                    <div className="mb-4 mt-1">
-                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 break-words">
+                <div className="mb-4 sm:mb-5">
+                    <div className="mb-3">
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">
                             ประวัติการฝึกกายภาพ
                         </h1>
                     </div>
 
                     {/* Search and Filter Bar */}
-                    <div className="flex flex-col sm:flex-row gap-3 mb-4">
+                    <div className="flex flex-col sm:flex-row gap-2.5 mb-4">
                         {/* Search Bar */}
                         <div className="flex-1 relative">
-                            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
+                            <Search className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
                                 placeholder="ค้นหาประวัติการฝึก..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full min-h-[54px] pl-12 pr-4 py-3 rounded-2xl border-2 border-sky-200 bg-white focus:border-blue-500 focus:outline-none text-base"
+                                className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 bg-white focus:border-blue-500 focus:outline-none text-[15px]"
                             />
                         </div>
 
@@ -256,9 +256,9 @@ const History = () => {
                         <button
                             type="button"
                             onClick={() => setShowFilterModal(!showFilterModal)}
-                            className="min-h-[54px] px-5 py-3 bg-white border-2 border-sky-200 hover:border-blue-500 rounded-2xl font-bold text-base text-slate-800 transition-all flex items-center justify-center gap-2 shadow-sm"
+                            className="h-11 px-4 bg-white border border-slate-200/80 hover:border-blue-400 rounded-xl font-medium text-[15px] text-slate-700 transition-all flex items-center justify-center gap-2"
                         >
-                            <Filter className="w-5 h-5 text-blue-600" />
+                            <Filter className="w-4 h-4 text-blue-600" />
                             <span>ตัวกรอง</span>
                         </button>
 
