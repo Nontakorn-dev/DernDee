@@ -82,7 +82,6 @@ export class Hub {
         <button class="cta g-start"></button>
         <div class="g-info">
           <div class="g-place"><i></i><span>${copy.placement}</span></div>
-          <p class="g-desc">${copy.summary}</p>
         </div>`;
       card.querySelector('.g-start').onclick = () => { sfx.unlock(); this.onPick(spec.id, progress.level(spec.id)); };
       list.append(card);
@@ -102,7 +101,7 @@ export class Hub {
       <div class="g-icon">${GAME_ART[a.id] || ''}</div>
       <div class="g-title"><span class="g-action">${a.action || ''}</span><h2>${a.name}</h2></div>
       <button class="cta g-start">${I.play}${a.cta || t.start}</button>
-      ${a.placement || a.summary ? `<div class="g-info">${a.placement ? `<div class="g-place"><i></i><span>${a.placement}</span></div>` : ''}${a.summary ? `<p class="g-desc">${a.summary}</p>` : ''}</div>` : ''}`;
+      ${a.placement ? `<div class="g-info"><div class="g-place"><i></i><span>${a.placement}</span></div></div>` : ''}`;
     card.querySelector('.g-start').onclick = () => a.onOpen?.();
     return card;
   }
