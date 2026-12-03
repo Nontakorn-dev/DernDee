@@ -1116,24 +1116,24 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
   white-space: nowrap;
 }
 
-/* Sleek, uncluttered game cards */
+/* Sleek, uncluttered game cards with 2-line sensor placement + description */
 .game-list { gap: 12px; }
 .list-h { font-size: 16px; font-weight: 600; color: #334155; margin: 6px 0 -2px; }
 .game {
   border: 0;
-  background: rgba(255, 255, 255, .95);
+  background: rgba(255, 255, 255, .96);
   border-radius: 22px;
   padding: 14px 16px;
-  gap: 12px 14px;
+  gap: 11px 14px;
   box-shadow: 0 2px 12px rgba(15, 41, 66, .05);
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "icon title start" "levels levels levels";
+  grid-template-areas: "icon title start" "info info info";
 }
 .game.activity {
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "icon title start";
+  grid-template-areas: "icon title start" "info info info";
 }
-.g-blurb, .g-chips { display: none; }
+.g-blurb, .g-chips, .g-levels { display: none; }
 .g-icon { width: 54px; height: 54px; border-radius: 16px; box-shadow: none; }
 .g-icon svg { width: 40px; height: 40px; }
 .g-num { display: none; }
@@ -1148,28 +1148,46 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 }
 .game .g-start:hover { background: #1d4ed8; }
 .g-start svg { width: 14px; height: 14px; }
-.g-levels {
-  padding: 3px; border-radius: 12px; background: #f1f5f9; gap: 4px;
+.g-info {
+  grid-area: info;
+  display: grid;
+  gap: 3px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 41, 66, .06);
 }
-.g-levels button {
-  min-height: 36px; border: 0; border-radius: 9px; background: transparent;
-  font-size: 13px; font-weight: 500; color: #64748b; padding: 2px 6px;
+.g-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0369a1;
+  line-height: 1.35;
 }
-.g-levels button[aria-checked="true"] {
-  border: 0; background: #fff; color: #0f2942; font-weight: 700;
-  box-shadow: 0 1px 4px rgba(15, 41, 66, .08);
+.g-place i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  flex: none;
 }
-.lv-stars { font-size: 10px; }
+.g-desc {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #475569;
+  line-height: 1.4;
+}
 @media (max-width: 640px) {
   .game {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "icon title start" "levels levels levels";
+    grid-template-areas: "icon title start" "info info info";
     padding: 13px 14px;
-    gap: 11px 12px;
+    gap: 10px 12px;
   }
   .game.activity {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "icon title start";
+    grid-template-areas: "icon title start" "info info info";
   }
   .game .g-start { width: auto; min-height: 38px; padding: 0 15px; font-size: 14px; }
 }

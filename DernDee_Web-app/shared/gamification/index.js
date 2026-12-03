@@ -32,7 +32,7 @@ function liveMotion(scope) {
 
 export function createGamificationApp(container, {
   sensors, activities = [], assetBase = '', stylesheetUrl = 'styles.css', storagePrefix = 'rehab.', patient = null, onExit = null,
-  onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false, language = 'en',
+  onSessionComplete = null, deepLink = 'hash', forceWebGL = false, fontUrl = FONT_URL, reducedMotion = false, language = 'th',
 } = {}) {
   if (!sensors) throw new Error('createGamificationApp needs the host sensor hub (options.sensors)');
   const scope = createScope('gamification');

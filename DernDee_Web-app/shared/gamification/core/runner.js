@@ -24,7 +24,7 @@ const SUMMARY_DELAY = 3;     // seconds of game time between the last rep and th
 // (start / replay) gets a child scope and fresh game-time tweens. Every delay inside a game runs
 // on game time (ctx.after), so it pauses with the game and disappears with the round.
 export class Runner {
-  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensors = null, language = 'en' }) {
+  constructor(engine, hud, spec, { onExit, level = 0, input, scope, robot = null, sensors = null, onSessionComplete = null, onSensors = null, language = 'th' }) {
     Object.assign(this, { engine, hud, spec, onExit, level, input, scope, robot, sensors, onSessionComplete, onSensors, language });
     this.state = 'intro';
     this.t = 0;

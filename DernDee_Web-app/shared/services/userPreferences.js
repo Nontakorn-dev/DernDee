@@ -1,6 +1,6 @@
 export const DEFAULT_USER_PREFERENCES = {
   theme: 'light',
-  language: 'en',
+  language: 'th',
   notifications: true,
   dailyStepGoal: 500,
   dataSharing: true,
@@ -12,12 +12,12 @@ const LANG_STORAGE_KEY = 'derndee.language'
 
 export function getStoredLanguage() {
   if (typeof window === 'undefined') {
-    return 'en'
+    return 'th'
   }
   try {
-    return window.localStorage.getItem(LANG_STORAGE_KEY) === 'th' ? 'th' : 'en'
+    return window.localStorage.getItem(LANG_STORAGE_KEY) === 'en' ? 'en' : 'th'
   } catch {
-    return 'en'
+    return 'th'
   }
 }
 
@@ -44,7 +44,7 @@ export function getDateLocale(language) {
   return language === 'th' ? 'th-TH' : 'en-US'
 }
 
-export function formatAppDate(value, language = 'en', options = {}) {
+export function formatAppDate(value, language = 'th', options = {}) {
   if (!value) {
     return ''
   }

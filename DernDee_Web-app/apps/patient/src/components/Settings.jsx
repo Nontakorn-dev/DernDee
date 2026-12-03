@@ -310,8 +310,8 @@ const Settings = () => {
                         onChange={handleLanguageChange}
                         className="w-full px-4 py-2.5 rounded-xl border-2 border-blue-300 focus:border-blue-600 focus:outline-none text-sm sm:text-base text-gray-900"
                     >
-                        <option value="en">English</option>
                         <option value="th">ไทย (Thai)</option>
+                        <option value="en">English</option>
                     </select>
                 </div>
 

@@ -136,7 +136,47 @@ export function translateCue(text, lang = 'en') {
   return text;
 }
 
-export function getGameCopy(spec, lang = 'en') {
+export const GAME_META = {
+  watering: {
+    th: { placement: 'ติดเซนเซอร์: ลำตัว (หน้าอก)', summary: 'นั่งโน้มตัวไปข้างหน้าเพื่อรดน้ำต้นไม้' },
+    en: { placement: 'Sensor: Trunk (Chest)', summary: 'Sit upright and lean forward to water the plant' },
+  },
+  marble: {
+    th: { placement: 'ติดเซนเซอร์: ลำตัว (หน้าอก)', summary: 'นั่งเอนตัวตามทิศทาง พาไข่มุกไปหาดอกบัว' },
+    en: { placement: 'Sensor: Trunk (Chest)', summary: 'Lean gently toward each lotus to guide the marble' },
+  },
+  sunrise: {
+    th: { placement: 'ติดเซนเซอร์: ต้นขาขวา', summary: 'ฝึกลุกขึ้นยืนจากเก้าอี้และนั่งลงช้าๆ' },
+    en: { placement: 'Sensor: Right Thigh', summary: 'Stand up smoothly from a chair and sit back down' },
+  },
+  lantern: {
+    th: { placement: 'ติดเซนเซอร์: หน้าแข้งขวา', summary: 'นั่งเหยียดเข่าให้ตรงเพื่อส่งโคมลอยขึ้นฟ้า' },
+    en: { placement: 'Sensor: Right Shank', summary: 'Straighten your knee while seated to lift the lantern' },
+  },
+  march: {
+    th: { placement: 'ติดเซนเซอร์: ต้นขาซ้ายและขวา', summary: 'ยืนยกเข่าซ้าย–ขวาสลับกันตามจังหวะกลอง' },
+    en: { placement: 'Sensor: Left & Right Thigh', summary: 'March knees alternately in time with the drum beat' },
+  },
+  bell: {
+    th: { placement: 'ติดเซนเซอร์: หน้าแข้งขวา', summary: 'ยืนจับเก้าอี้ งอเข่าไปด้านหลังเพื่อตีระฆัง' },
+    en: { placement: 'Sensor: Right Shank', summary: 'Hold a chair and curl your heel back to ring the bell' },
+  },
+  mango: {
+    th: { placement: 'ติดเซนเซอร์: หลังเท้า (ซ้ายหรือขวา)', summary: 'ยืนจับเก้าอี้ เขย่งปลายเท้าเพื่อสอยมะม่วง' },
+    en: { placement: 'Sensor: Foot (Left or Right)', summary: 'Hold a chair and rise onto tiptoes to pick mangoes' },
+  },
+  bridge: {
+    th: { placement: 'ติดเซนเซอร์: หลังเท้าขวา', summary: 'นั่งกระดกปลายเท้าขึ้นเพื่อยกสะพานให้เรือผ่าน' },
+    en: { placement: 'Sensor: Right Foot', summary: 'Sit and lift your toes upward to raise the bridge' },
+  },
+  scale: {
+    th: { placement: 'อุปกรณ์: แผ่นวัดแรงเท้า', summary: 'ยืนถ่ายน้ำหนักซ้าย–ขวาเพื่อชั่งผลไม้' },
+    en: { placement: 'Device: Force Plate', summary: 'Shift weight left and right to balance the scale' },
+  },
+};
+
+export function getGameCopy(spec, lang = 'th') {
+  const meta = GAME_META[spec.id]?.[lang === 'en' ? 'en' : 'th'] || { placement: '', summary: '' };
   if (lang === 'th') {
     return {
       name: spec.name,
@@ -144,6 +184,8 @@ export function getGameCopy(spec, lang = 'en') {
       howto: spec.howto,
       meterLabel: spec.meter?.label || '',
       unitWord: spec.unitWord || 'ครั้ง',
+      placement: meta.placement,
+      summary: meta.summary,
     };
   }
   const en = GAME_TEXT_EN[spec.id];
@@ -153,6 +195,8 @@ export function getGameCopy(spec, lang = 'en') {
     howto: en?.howto || spec.howto,
     meterLabel: en?.meterLabel || spec.meter?.label || '',
     unitWord: en?.unitWord || 'reps',
+    placement: meta.placement,
+    summary: meta.summary,
   };
 }
 

@@ -34,7 +34,7 @@ export const SENSOR_NOTE = {
 // trace sit in the settings popover so the patient sees a clean screen. Everything the HUD starts
 // (timers, frames, listeners, animations) belongs to the run scope given to mount().
 export class Hud {
-  constructor(root, { assetBase = '', motion = { reduced: false }, language = 'en' } = {}) {
+  constructor(root, { assetBase = '', motion = { reduced: false }, language = 'th' } = {}) {
     this.root = root;
     this.assetBase = assetBase;
     this.motion = motion;
@@ -308,7 +308,7 @@ export class Hud {
     card.innerHTML = `
       <div class="intro-art"><canvas class="picto"></canvas></div>
       <div class="intro-body">
-        <div class="eyebrow">${t.level(level + 1)}${goal ? ` · ${t.goalPrefix} ${goal}` : ''}</div>
+        <div class="eyebrow">${copy.placement}${goal ? ` · ${t.goalPrefix} ${goal}` : ''}</div>
         <h2>${copy.action}</h2>
         <p>${copy.howto}</p>
         <div class="row"><button class="cta">${I.play}${t.startExercise}</button><button class="ghost-btn hear"${voiceGuide.available ? '' : ' hidden'}>${I.sound}${t.hearAgain}</button></div>

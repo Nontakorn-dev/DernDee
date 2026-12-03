@@ -1,5 +1,5 @@
 import { I, GAME_ART, COIN } from './icons.js';
-import { progress, LEVELS, DAILY_GOAL } from '../core/progress.js';
+import { progress, DAILY_GOAL } from '../core/progress.js';
 import { prefs } from '../core/sensor.js';
 import { sfx } from './sfx.js';
 import { getGameCopy, getUiText } from '../i18n.js';
@@ -13,7 +13,7 @@ const fmt = (n) => n.toLocaleString('en-US');
 const RING = 2 * Math.PI * 26;
 
 export class Hub {
-  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '', activities = [], language = 'en' }) {
+  constructor(root, games, { onPick, onExit = null, onSensors = null, assetBase = '', scope, patientName = '', activities = [], language = 'th' }) {
     Object.assign(this, { root, games, onPick, onExit, onSensors, assetBase, patientName, activities, language });
     this.scope = scope.child('hub');
     this.hideOff = null;
@@ -80,12 +80,10 @@ export class Hub {
         <div class="g-icon">${GAME_ART[spec.id] || ''}</div>
         <div class="g-title"><span class="g-action">${copy.action}</span><h2>${copy.name}</h2></div>
         <button class="cta g-start"></button>
-        <div class="g-levels" role="radiogroup" aria-label="${t.level(1)}">
-          ${Array.from({ length: LEVELS }, (_, l) => `<button role="radio" data-l="${l}"><span>${t.level(l + 1)}</span><i class="lv-stars"></i></button>`).join('')}
+        <div class="g-info">
+          <div class="g-place"><i></i><span>${copy.placement}</span></div>
+          <p class="g-desc">${copy.summary}</p>
         </div>`;
-      card.querySelectorAll('.g-levels button').forEach((b) => {
-        b.onclick = () => { progress.setLevel(spec.id, +b.dataset.l); this.paintCard(card); };
-      });
       card.querySelector('.g-start').onclick = () => { sfx.unlock(); this.onPick(spec.id, progress.level(spec.id)); };
       list.append(card);
     });
@@ -103,7 +101,8 @@ export class Hub {
     card.innerHTML = `
       <div class="g-icon">${GAME_ART[a.id] || ''}</div>
       <div class="g-title"><span class="g-action">${a.action || ''}</span><h2>${a.name}</h2></div>
-      <button class="cta g-start">${I.play}${a.cta || t.start}</button>`;
+      <button class="cta g-start">${I.play}${a.cta || t.start}</button>
+      ${a.placement || a.summary ? `<div class="g-info">${a.placement ? `<div class="g-place"><i></i><span>${a.placement}</span></div>` : ''}${a.summary ? `<p class="g-desc">${a.summary}</p>` : ''}</div>` : ''}`;
     card.querySelector('.g-start').onclick = () => a.onOpen?.();
     return card;
   }
@@ -127,13 +126,8 @@ export class Hub {
 
   paintCard(card) {
     const t = getUiText(this.language);
-    const id = card.dataset.id, level = progress.level(id);
+    const id = card.dataset.id;
     card.querySelector('.g-start').innerHTML = `${I.play}${t.start}`;
-    card.querySelectorAll('.g-levels button').forEach((b) => {
-      const l = +b.dataset.l, stars = progress.levelStars(id, l);
-      b.setAttribute('aria-checked', String(l === level));
-      b.querySelector('.lv-stars').innerHTML = stars ? '★'.repeat(stars) : '';
-    });
     card.classList.toggle('done-today', progress.doneToday(id));
   }
 
