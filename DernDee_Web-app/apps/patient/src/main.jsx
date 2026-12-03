@@ -52,7 +52,11 @@ initCapacitorRuntime()
 
 if (isStepdBoxKiosk) {
   // Auto-connect to the local StepD Box Rust BLE/Simulator daemon on the same origin.
-  void getSensorHub().connectBox(window.location.origin).catch(() => {})
+  try {
+    getSensorHub().connectBox(window.location.origin)
+  } catch (err) {
+    console.warn('StepD Box bridge init warning:', err)
+  }
 }
 
 // Never register a PWA service worker inside native iOS/iPadOS WKWebView or StepD Box Kiosk.

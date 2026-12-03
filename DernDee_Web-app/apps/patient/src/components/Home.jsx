@@ -47,6 +47,21 @@ const Home = () => {
             }
 
             try {
+                if (typeof window !== 'undefined' && window.__STEPD_BOX_KIOSK__) {
+                    const targetSteps = Number(profile?.preferences?.dailyStepGoal) || 500;
+                    let currentSteps = 0;
+                    try {
+                        const res = await fetch('/api/scoreboard');
+                        if (res.ok) {
+                            const board = await res.json();
+                            currentSteps = Number(board?.today_steps || 0);
+                        }
+                    } catch {
+                        // keep 0
+                    }
+                    setStepsProgress({ current: currentSteps, target: targetSteps });
+                    return;
+                }
                 const data = profile || await refreshProfile();
                 const configuredTargetSteps = Number(data?.preferences?.dailyStepGoal);
                 const targetSteps = Number.isFinite(configuredTargetSteps) && configuredTargetSteps > 0
