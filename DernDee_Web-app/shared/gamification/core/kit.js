@@ -315,16 +315,12 @@ export function createScene(cfg) {
   scene.environment = envTexture(cfg.sky, cfg.ground ?? cfg.sky[2]);
   scene.environmentIntensity = cfg.env ?? 0.55;
 
-  const isIOS = typeof navigator !== 'undefined' && (
-    /iPhone|iPad|iPod/i.test(String(navigator.userAgent || ''))
-    || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
-  );
   const L = cfg.light || {};
   const hemi = new THREE.HemisphereLight(L.sky ?? cfg.sky[1], L.ground ?? cfg.ground ?? 0x888888, L.hemi ?? 1.15);
   const key = new THREE.DirectionalLight(L.key ?? 0xfff2df, L.keyI ?? 1.7);
   key.position.set(...(L.dir ?? [-4, 7, 7]));
   key.castShadow = true;
-  const shadowSize = isIOS ? 512 : 1024;
+  const shadowSize = 1024;
   key.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -3, near: 1, far: 30 });
   key.shadow.bias = -0.0004;

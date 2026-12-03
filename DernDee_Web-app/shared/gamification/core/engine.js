@@ -83,14 +83,14 @@ export class Engine {
     this.lowMemoryGpu = isIOSWebKit();
     this.kioskBox = isKioskBox();
     const r = new THREE.WebGLRenderer({
-      antialias: !this.lowMemoryGpu,
+      antialias: true,
       alpha: false,
       stencil: false,
-      powerPreference: (this.lowMemoryGpu || this.kioskBox) ? 'low-power' : 'default',
+      powerPreference: this.kioskBox ? 'low-power' : 'default',
     });
     r.setPixelRatio(this.pixelRatio());
     r.shadowMap.enabled = true;
-    r.shadowMap.type = (this.lowMemoryGpu || this.kioskBox) ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    r.shadowMap.type = this.kioskBox ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;   // paper-cut palette is painted in final colours
     if (this.scope.disposed) { r.dispose(); throw new Error('engine disposed during init'); }
@@ -187,7 +187,7 @@ export class Engine {
   get canvas() { return this.renderer?.domElement || this.surface; }
 
   pixelRatio() {
-    const cap = this.lowMemoryGpu ? 1.0 : this.kioskBox ? 1.25 : 1.5;
+    const cap = this.kioskBox ? 1.5 : 2.0;
     return Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1, cap);
   }
 

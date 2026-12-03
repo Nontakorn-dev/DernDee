@@ -56,7 +56,7 @@ function readLocalTherapyStats(patientId) {
 }
 
 const Avatar = ({ src, name, initials, size = 'md' }) => {
-    const dim = size === 'sm' ? 'w-9 h-9 text-xs' : 'w-12 h-12 text-base';
+    const dim = size === 'sm' ? 'w-9 h-9 text-xs' : 'w-12 h-12 sm:w-14 sm:h-14 text-base sm:text-lg';
     return (
         <div className={`${dim} ring-2 ring-white rounded-full overflow-hidden bg-sky-100 text-sky-800 font-semibold flex items-center justify-center shrink-0`}>
             {src ? <img src={src} alt={name} className="w-full h-full object-cover" /> : initials}
@@ -230,7 +230,7 @@ const Home = () => {
         {
             key: 'history',
             title: isTh ? 'ประวัติการฝึก' : 'History',
-            subtitle: isTh ? 'ดูรายการย้อนหลัง' : 'Past sessions',
+            subtitle: isTh ? 'ดูย้อนหลัง' : 'Past sessions',
             icon: Clock,
             iconWrap: 'bg-emerald-50 text-emerald-600',
             subColor: 'text-slate-500',
@@ -258,15 +258,15 @@ const Home = () => {
 
     return (
         <div className="stepd-page flex flex-col">
-            {/* Responsive Top Bar */}
+            {/* Responsive Top Bar: Original compact header on Portrait, Segmented Nav on iPad Landscape / MacBook / TV */}
             <header className="stepd-topbar px-4 sm:px-6 lg:px-8">
-                <div className="mx-auto max-w-[1120px] flex items-center justify-between gap-4">
+                <div className="mx-auto max-w-5xl md:landscape:max-w-[1120px] flex items-center justify-between gap-4">
                     <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
 
-                    {/* Desktop / iPad Segmented Navigation */}
+                    {/* Landscape Widescreen Segmented Navigation */}
                     <nav
                         aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'}
-                        className="hidden md:flex items-center gap-1 rounded-full bg-slate-900/[0.045] p-1"
+                        className="hidden md:landscape:flex items-center gap-1 rounded-full bg-slate-900/[0.045] p-1"
                     >
                         <button
                             type="button"
@@ -303,7 +303,7 @@ const Home = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/device-connection')}
-                            className={`hidden md:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${
+                            className={`hidden md:landscape:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${
                                 isConnected
                                     ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200/75'
@@ -320,7 +320,7 @@ const Home = () => {
                             onClick={() => navigate('/profile')}
                             title={displayName}
                             aria-label={isTh ? 'โปรไฟล์' : 'Profile'}
-                            className={`hidden md:inline-flex items-center justify-center rounded-full hover:opacity-90 transition-opacity ${tapClass}`}
+                            className={`hidden md:landscape:inline-flex items-center justify-center rounded-full hover:opacity-90 transition-opacity ${tapClass}`}
                         >
                             <Avatar src={avatarUrl} name={displayName} initials={initials} size="sm" />
                         </button>
@@ -329,7 +329,7 @@ const Home = () => {
                             <button
                                 type="button"
                                 onClick={handleLogout}
-                                className={`hidden md:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${tapClass}`}
+                                className={`hidden md:landscape:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${tapClass}`}
                                 aria-label={isTh ? 'ออกจากระบบ' : 'Sign Out'}
                                 title={isTh ? 'ออกจากระบบ' : 'Sign Out'}
                             >
@@ -339,41 +339,136 @@ const Home = () => {
 
                         <button
                             type="button"
-                            className={`relative w-9 h-9 rounded-full text-slate-600 hover:bg-slate-100/80 flex items-center justify-center transition-colors ${tapClass}`}
+                            className={`relative w-10 h-10 md:landscape:w-9 md:landscape:h-9 rounded-full text-slate-600 hover:bg-slate-100/80 flex items-center justify-center transition-colors ${tapClass}`}
                             aria-label={isTh ? 'การแจ้งเตือน' : 'Notifications'}
                         >
-                            <Bell className="w-[20px] h-[20px]" />
-                            <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                            <Bell className="w-[21px] h-[21px] md:landscape:w-[20px] md:landscape:h-[20px]" />
+                            <span className="absolute top-2 right-2.5 md:landscape:top-1.5 md:landscape:right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
                         </button>
                     </div>
                 </div>
             </header>
 
-            {/* Main Content: Natural Top-Down Rhythm */}
-            <main className="flex-1 mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8 pt-4 pb-24 md:pt-7 md:pb-10 space-y-4 sm:space-y-5 md:space-y-6">
-                {/* Phone-only compact greeting card */}
-                <article className="md:hidden rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 flex items-center gap-3.5">
-                    <Avatar src={avatarUrl} name={displayName} initials={initials} />
-                    <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-slate-500">{timeGreeting}</p>
-                        <h1 className="text-lg font-bold tracking-tight truncate text-[#0f2942]">
-                            {displayName}
-                        </h1>
-                    </div>
-                    {!isKiosk && (
+            {/* ================= PORTRAIT VIEW (iPhone & iPad Portrait — original layout preserved) ================= */}
+            <main className="md:landscape:hidden flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 pt-4 pb-24 space-y-3.5 sm:space-y-4">
+                <section className="grid gap-3.5">
+                    <article className="rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 sm:p-5 flex items-center gap-3.5">
+                        <Avatar src={avatarUrl} name={displayName} initials={initials} />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-slate-500">
+                                {isTh ? 'สวัสดีคุณ' : 'Welcome back'}
+                            </p>
+                            <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate text-slate-900">
+                                {displayName}
+                            </h1>
+                        </div>
+                        {!isKiosk && (
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${tapClass}`}
+                            >
+                                <LogOut className="w-4 h-4" />
+                                {isTh ? 'ออก' : 'Sign Out'}
+                            </button>
+                        )}
+                    </article>
+
+                    <article className="rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] px-4 py-3.5 sm:p-5 flex flex-col justify-center">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                                <Footprints className="w-5 h-5" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <p className="text-xs font-medium text-slate-500">
+                                    {isTh ? 'ก้าวเดินวันนี้' : 'Today’s Walk'}
+                                </p>
+                                <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight text-slate-900">
+                                    {stepsProgress.current.toLocaleString()}
+                                    <span className="text-sm sm:text-base font-medium text-slate-400">
+                                        {' '}/ {stepsProgress.target.toLocaleString()} {isTh ? 'ก้าว' : 'steps'}
+                                    </span>
+                                </p>
+                            </div>
+                            <span className="text-sm font-semibold tabular-nums text-emerald-600">
+                                {Math.round(stepsPercentage)}%
+                            </span>
+                        </div>
+                        <div
+                            className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden"
+                            role="progressbar"
+                            aria-valuenow={stepsProgress.current}
+                            aria-valuemin={0}
+                            aria-valuemax={stepsProgress.target}
+                            aria-label={isTh ? 'ก้าวเดินวันนี้' : 'Daily step goal'}
+                        >
+                            <div
+                                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                                style={{ width: `${Math.max(stepsPercentage, stepsProgress.current > 0 ? 3 : 0)}%` }}
+                            />
+                        </div>
+                    </article>
+                </section>
+
+                <section className="relative overflow-hidden rounded-[26px] min-h-[172px] sm:min-h-[212px] bg-gradient-to-br from-[#2563EB] via-[#329CF5] to-[#22C1B4] shadow-[0_10px_28px_rgba(37,99,235,0.22)] flex items-center">
+                    <div className="relative z-10 w-full p-5 sm:p-7 pr-[42%] sm:pr-[38%] text-left">
+                        <h2 className="text-white text-[24px] sm:text-3xl font-bold tracking-tight leading-tight">
+                            {isTh ? 'กายภาพบำบัด' : 'Therapy'}
+                        </h2>
+                        <p className="text-white/90 text-sm sm:text-base mt-1 leading-snug">
+                            {isTh ? 'ฝึกเดินและบริหารกล้ามเนื้อ' : 'Walking & muscle exercises'}
+                        </p>
                         <button
                             type="button"
-                            onClick={handleLogout}
-                            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${tapClass}`}
+                            className={`mt-4 inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-white text-sky-700 font-semibold text-[15px] shadow-sm hover:bg-sky-50 active:scale-[0.98] transition-all ${tapClass}`}
+                            onClick={() => navigate('/therapy')}
                         >
-                            <LogOut className="w-4 h-4" />
-                            {isTh ? 'ออก' : 'Sign Out'}
+                            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                            {isTh ? 'เริ่มฝึกเลย' : 'Start Therapy'}
                         </button>
-                    )}
-                </article>
+                    </div>
+                    {heroImage ? (
+                        <img
+                            src={heroImage}
+                            alt=""
+                            className="absolute right-[-6px] bottom-[-14px] h-[94%] max-h-[162px] sm:h-[106%] sm:max-h-[248px] w-auto object-contain object-bottom pointer-events-none select-none drop-shadow-md"
+                            onError={() => setHeroImage(null)}
+                        />
+                    ) : null}
+                </section>
 
-                {/* Desktop / iPad Clean Editorial Greeting */}
-                <div className="hidden md:flex items-baseline justify-between gap-4">
+                <section className="grid grid-cols-2 gap-3 sm:gap-3.5">
+                    {quickActions.map((action) => {
+                        const Icon = action.icon;
+                        return (
+                            <button
+                                key={action.key}
+                                type="button"
+                                onClick={action.onClick}
+                                className={`rounded-[22px] bg-white/95 ring-1 ring-slate-900/[0.04] shadow-[0_2px_12px_rgba(15,41,66,0.05)] ${tapClass} min-h-[126px] p-4 text-left flex flex-col items-start justify-between gap-3 active:scale-[0.98] transition-all`}
+                            >
+                                <div className={`relative w-11 h-11 rounded-2xl flex items-center justify-center ${action.iconWrap}`}>
+                                    <Icon className="w-[22px] h-[22px]" aria-hidden="true" />
+                                    {action.connected ? (
+                                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                                    ) : null}
+                                </div>
+                                <div>
+                                    <p className="text-[16px] font-semibold leading-snug text-slate-900">{action.title}</p>
+                                    <p className={`text-[13px] mt-0.5 leading-snug ${action.subColor}`}>
+                                        {action.subtitle}
+                                    </p>
+                                </div>
+                            </button>
+                        );
+                    })}
+                </section>
+            </main>
+
+            {/* ================= LANDSCAPE WIDESCREEN VIEW (iPad Landscape / MacBook / StepD Box TV) ================= */}
+            <main className="hidden md:landscape:block flex-1 mx-auto w-full max-w-[1120px] px-6 lg:px-8 pt-7 pb-10 space-y-6">
+                {/* Editorial Greeting */}
+                <div className="flex items-baseline justify-between gap-4">
                     <div>
                         <p className="text-[13.5px] font-medium text-slate-500">
                             {timeGreeting}
@@ -390,25 +485,22 @@ const Home = () => {
                 </div>
 
                 {/* ROW 1: Hero Therapy Card (7 cols) + Today's Overview Card (5 cols) */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-stretch">
-                    {/* Hero Card: True 2-column grid — illustration NEVER overlaps text or buttons */}
-                    <section className="md:col-span-7 relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1d5fd6] via-[#2574e8] to-[#3498e8] shadow-[0_12px_30px_rgba(29,95,214,0.18)] grid grid-cols-[1fr_114px] sm:grid-cols-[1fr_176px] md:grid-cols-[1fr_186px] lg:grid-cols-[1fr_224px] items-stretch">
-                        {/* Soft ambient highlight behind illustration */}
+                <div className="grid grid-cols-12 gap-4 lg:gap-5 items-stretch">
+                    <section className="col-span-7 relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1d5fd6] via-[#2574e8] to-[#3498e8] shadow-[0_12px_30px_rgba(29,95,214,0.18)] grid grid-cols-[1fr_186px] lg:grid-cols-[1fr_224px] items-stretch">
                         <div
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_88%,rgba(255,255,255,0.22),transparent_58%)]"
                         />
 
-                        {/* Left Column: Text & CTA Buttons */}
-                        <div className="relative z-10 min-w-0 p-5 sm:p-6 lg:p-7 flex flex-col justify-between gap-4">
+                        <div className="relative z-10 min-w-0 p-6 lg:p-7 flex flex-col justify-between gap-4">
                             <div>
-                                <p className="text-[12px] sm:text-[13px] font-medium tracking-wide text-white/80">
+                                <p className="text-[13px] font-medium tracking-wide text-white/80">
                                     {isTh ? 'โปรแกรมฟื้นฟูประจำวัน' : 'Daily Rehabilitation'}
                                 </p>
-                                <h2 className="text-white text-[24px] sm:text-[28px] lg:text-[34px] font-bold tracking-tight leading-[1.15] mt-1">
+                                <h2 className="text-white text-[28px] lg:text-[34px] font-bold tracking-tight leading-[1.15] mt-1">
                                     {isTh ? 'กายภาพบำบัด' : 'Therapy'}
                                 </h2>
-                                <p className="text-white/90 text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] mt-2 leading-relaxed max-w-[30ch]">
+                                <p className="text-white/90 text-[14.5px] lg:text-[15.5px] mt-2 leading-relaxed max-w-[30ch]">
                                     {isTh
                                         ? 'ฝึกเดินและบริหารกล้ามเนื้อ 9 ท่า พร้อมโค้ช AI แนะนำแบบเรียลไทม์'
                                         : 'Guided walking & 9 interactive muscle exercises with live AI coaching'}
@@ -418,7 +510,7 @@ const Home = () => {
                             <div className="flex flex-wrap items-center gap-2.5 pt-1">
                                 <button
                                     type="button"
-                                    className={`inline-flex items-center justify-center gap-2 h-11 px-5 sm:px-6 rounded-full bg-white text-[#154db8] font-semibold text-[14.5px] sm:text-[15px] shadow-sm hover:bg-sky-50 active:scale-[0.98] transition-all ${tapClass}`}
+                                    className={`inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-white text-[#154db8] font-semibold text-[15px] shadow-sm hover:bg-sky-50 active:scale-[0.98] transition-all ${tapClass}`}
                                     onClick={() => navigate('/therapy')}
                                 >
                                     <Play className="w-4 h-4 fill-current" aria-hidden="true" />
@@ -426,7 +518,7 @@ const Home = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    className={`hidden sm:inline-flex items-center justify-center gap-1.5 h-11 px-5 rounded-full bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white font-medium text-[14px] backdrop-blur-sm active:scale-[0.98] transition-all ${tapClass}`}
+                                    className={`inline-flex items-center justify-center gap-1.5 h-11 px-5 rounded-full bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white font-medium text-[14px] backdrop-blur-sm active:scale-[0.98] transition-all ${tapClass}`}
                                     onClick={() => navigate('/walk-session')}
                                 >
                                     <Footprints className="w-4 h-4" />
@@ -435,21 +527,19 @@ const Home = () => {
                             </div>
                         </div>
 
-                        {/* Right Column: Dedicated Illustration Lane */}
-                        <div className="relative z-10 flex items-end justify-center self-end pt-3 pr-1.5 sm:pr-3 lg:pr-4">
+                        <div className="relative z-10 flex items-end justify-center self-end pt-3 pr-3 lg:pr-4">
                             {heroImage ? (
                                 <img
                                     src={heroImage}
                                     alt=""
-                                    className="w-full max-h-[158px] sm:max-h-[214px] md:max-h-[224px] lg:max-h-[248px] object-contain object-bottom pointer-events-none select-none drop-shadow-[0_10px_20px_rgba(12,42,96,0.22)]"
+                                    className="w-full max-h-[224px] lg:max-h-[248px] object-contain object-bottom pointer-events-none select-none drop-shadow-[0_10px_20px_rgba(12,42,96,0.22)]"
                                     onError={() => setHeroImage(null)}
                                 />
                             ) : null}
                         </div>
                     </section>
 
-                    {/* Today's Progress Summary Card */}
-                    <article className="md:col-span-5 rounded-[24px] md:rounded-[26px] bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_14px_rgba(15,41,66,0.05)] p-5 lg:p-6 flex flex-col justify-between">
+                    <article className="col-span-5 rounded-[26px] bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_14px_rgba(15,41,66,0.05)] p-5 lg:p-6 flex flex-col justify-between">
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="text-[13.5px] font-semibold text-slate-500">
                                 {isTh ? 'ความคืบหน้าวันนี้' : 'Today’s Progress'}
@@ -464,7 +554,6 @@ const Home = () => {
                             </button>
                         </div>
 
-                        {/* Steps Progress Ring + Readout */}
                         <div className="flex items-center gap-4 my-4">
                             <div className="relative w-[74px] h-[74px] shrink-0 flex items-center justify-center">
                                 <svg className="w-[74px] h-[74px] -rotate-90" viewBox="0 0 74 74" aria-hidden="true">
@@ -505,7 +594,6 @@ const Home = () => {
                             </div>
                         </div>
 
-                        {/* Unified 3-Metric Strip */}
                         <div className="grid grid-cols-3 divide-x divide-slate-100 pt-3.5 border-t border-slate-100 text-center">
                             <div className="px-1">
                                 <p className="text-[17px] font-bold tabular-nums text-[#0f2942]">
@@ -538,8 +626,8 @@ const Home = () => {
                     </article>
                 </div>
 
-                {/* ROW 2 (iPad / MacBook / TV): Quick-Start Featured Exercises */}
-                <section className="hidden md:block space-y-3">
+                {/* ROW 2: Quick-Start Featured Exercises */}
+                <section className="space-y-3">
                     <div className="flex items-center justify-between gap-4">
                         <h2 className="text-[17px] lg:text-[18px] font-bold tracking-tight text-[#0f2942]">
                             {isTh ? 'เริ่มฝึกได้ทันที' : 'Quick Start'}
@@ -590,13 +678,13 @@ const Home = () => {
                     </div>
                 </section>
 
-                {/* ROW 3: Sleek Horizontal Quick Tools (2x2 on phones, 4-col bar on lg+) */}
+                {/* ROW 3: Sleek Horizontal Quick Tools */}
                 <section className="space-y-3">
-                    <h2 className="hidden md:block text-[17px] lg:text-[18px] font-bold tracking-tight text-[#0f2942]">
+                    <h2 className="text-[17px] lg:text-[18px] font-bold tracking-tight text-[#0f2942]">
                         {isTh ? 'เครื่องมือและรายงาน' : 'Tools & Reports'}
                     </h2>
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                         {quickActions.map((action) => {
                             const Icon = action.icon;
                             return (
@@ -604,7 +692,7 @@ const Home = () => {
                                     key={action.key}
                                     type="button"
                                     onClick={action.onClick}
-                                    className={`group rounded-[20px] bg-white/95 hover:bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_10px_rgba(15,41,66,0.04)] hover:shadow-[0_8px_20px_rgba(15,41,66,0.08)] p-3.5 sm:p-4 text-left flex flex-col sm:flex-row items-start sm:items-center gap-3 active:scale-[0.98] transition-all ${tapClass}`}
+                                    className={`group rounded-[20px] bg-white/95 hover:bg-white ring-1 ring-slate-900/[0.045] shadow-[0_2px_10px_rgba(15,41,66,0.04)] hover:shadow-[0_8px_20px_rgba(15,41,66,0.08)] p-4 text-left flex items-center gap-3 active:scale-[0.98] transition-all ${tapClass}`}
                                 >
                                     <div className={`relative w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 ${action.iconWrap}`}>
                                         <Icon className="w-[21px] h-[21px]" aria-hidden="true" />
@@ -613,14 +701,14 @@ const Home = () => {
                                         ) : null}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-[14.5px] sm:text-[15px] font-semibold leading-snug text-[#0f2942] truncate">
+                                        <p className="text-[15px] font-semibold leading-snug text-[#0f2942] truncate">
                                             {action.title}
                                         </p>
                                         <p className={`text-[12.5px] mt-0.5 leading-snug truncate ${action.subColor}`}>
                                             {action.subtitle}
                                         </p>
                                     </div>
-                                    <ChevronRight className="hidden sm:block w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0" />
                                 </button>
                             );
                         })}
@@ -628,10 +716,10 @@ const Home = () => {
                 </section>
             </main>
 
-            {/* Phone-only Bottom Tab Bar */}
+            {/* Portrait-only Bottom Tab Bar */}
             <nav
                 aria-label={isTh ? 'เมนูหลัก' : 'Main Navigation'}
-                className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/88 backdrop-blur-xl border-t border-slate-900/[0.06] pb-[env(safe-area-inset-bottom,0px)]"
+                className="md:landscape:hidden fixed inset-x-0 bottom-0 z-30 bg-white/88 backdrop-blur-xl border-t border-slate-900/[0.06] pb-[env(safe-area-inset-bottom,0px)]"
             >
                 <div className="mx-auto max-w-5xl grid grid-cols-3">
                     <button
