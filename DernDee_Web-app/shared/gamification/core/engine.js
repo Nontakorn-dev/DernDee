@@ -226,6 +226,7 @@ export class Engine {
     this.follow = this.frame.target.clone();
     this.camera.fov = this.frame.fov;
     this.dolly = this.motion.reduced ? 1 : 1.22;
+    this.pulse = 0;
     this.lift = this.liftTo = 1;   // 1 while the intro card is up: the scene sits in the band above it
     this.insets = this.insetsTo = null;   // a new game never glides from the previous game's layout
     this.applyFrame();
@@ -248,7 +249,8 @@ export class Engine {
     const w = P ? P.w : f.w, aim = this._aim.copy(f.target).setX(f.target.x + (P ? P.x : 0));
     const ins = this.insets || { top: 0, bottom: 0, intro: this.h * 0.32 }, free = Math.max(0.45, (this.h - ins.top - ins.bottom) / this.h);
     const fitH = Math.min(0.78, free + 0.02);   // keep the whole frame box (e.g. the bell at the top of its tower) clear of the bars
-    const dist = Math.max((f.h / 2) / (t * fitH), (w / 2) / (t * c.aspect * 0.92)) * (this.dolly || 1);
+    const pulseScale = 1 - (this.pulse || 0) * 0.028;
+    const dist = Math.max((f.h / 2) / (t * fitH), (w / 2) / (t * c.aspect * 0.92)) * (this.dolly || 1) * pulseScale;
     const dir = this._dir.copy(f.dir).applyAxisAngle(this._up, drift * 0.05);
     c.position.copy(aim).addScaledVector(dir, dist);
     c.lookAt(aim);
@@ -259,11 +261,18 @@ export class Engine {
     c.updateProjectionMatrix();
   }
 
+  // gentle celebratory camera micro-pulse when a rep completes
+  celebrate() {
+    if (!this.motion.reduced) this.pulse = 1;
+  }
+
   // intro dolly-in, slow breathing sway (off with reduced motion), optional target following
   updateCamera(dt) {
     if (!this.frame) return;
     const still = this.motion.reduced;
     if (this.dolly > 1) this.dolly = still ? 1 : Math.max(1, this.dolly - (this.dolly - 0.995) * Math.min(1, dt * 1.8));
+    if (this.pulse > 0.001) this.pulse = still ? 0 : this.pulse * Math.exp(-dt * 4.5);
+    else this.pulse = 0;
     this.lift += (this.liftTo - this.lift) * (still ? 1 : Math.min(1, dt * 3));
     if (this.insetsTo && this.insets) for (const k in this.insetsTo) this.insets[k] += (this.insetsTo[k] - this.insets[k]) * (still ? 1 : Math.min(1, dt * 4));
     this.frame.target.lerp(this.follow, 1 - Math.exp(-dt * 3));
@@ -315,7 +324,7 @@ export class Engine {
     if (scene.background?.isTexture) texs.add(scene.background);
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
-    texs.forEach((t) => t.dispose());
+    texs.forEach((t) => { if (!t.userData?.shared) t.dispose(); });
     scene.environment = null;
   }
 

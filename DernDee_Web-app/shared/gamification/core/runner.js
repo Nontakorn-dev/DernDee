@@ -351,6 +351,7 @@ export class Runner {
   win(at, clean = true) {
     const i = this.wins++;
     sfx.note(i);
+    this.engine.celebrate?.();
     this.streak = clean ? this.streak + 1 : 0;
     const pts = clean ? 100 + Math.min(this.streak - 1, 5) * 20 : 60;
     const p = at ? this.engine.project(at) : this.centre();

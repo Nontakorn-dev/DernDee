@@ -34,7 +34,13 @@ const keyOf = (kind, hex, o) => kind + (typeof hex === 'object' && hex?.isColor 
 export function mat(hex, o = {}) {
   const key = o.unique ? null : keyOf('s', hex, o);
   if (key && cache.has(key)) return cache.get(key);
-  const m = new THREE.MeshStandardMaterial({ color: hex, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0 });
+  const rough = o.rough ?? 0.6;
+  const metal = o.metal ?? 0;
+  const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+  if (metal < 0.25 && rough >= 0.45 && !o.flat) {
+    m.bumpMap = craftGrainTexture();
+    m.bumpScale = 0.008;
+  }
   if (o.emissive != null) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.ei ?? 0.5; }
   if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = o.depthWrite ?? false; }
   if (o.vc) m.vertexColors = true;
@@ -87,7 +93,75 @@ function radialTexture(stops) {
 }
 // one shared soft-glow texture (a new 256² canvas per halo used to hitch every success)
 let glowTex = null;
-export const glowTexture = () => (glowTex ??= radialTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.55)'], [0.6, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']]));
+export const glowTexture = () => {
+  if (!glowTex) {
+    glowTex = radialTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.55)'], [0.6, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']]);
+    glowTex.userData = { shared: true };
+  }
+  return glowTex;
+};
+
+// subtle tactile paper/clay micro-grain shared across all matte diorama props (0 network cost)
+let grainTex = null;
+function craftGrainTexture() {
+  if (grainTex) return grainTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const img = g.createImageData(128, 128);
+  const d = img.data;
+  let s = 1337;
+  for (let i = 0; i < d.length; i += 4) {
+    s = (s * 16807) % 2147483647;
+    const v = 114 + (s % 28);
+    d[i] = d[i + 1] = d[i + 2] = v;
+    d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // soft horizontal fiber wisps for handcrafted paper-cut feel
+  g.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let y = 0; y < 128; y += 5) {
+    g.fillRect((y * 19) % 90, y, 28, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.userData = { shared: true };
+  grainTex = t;
+  return t;
+}
+
+// soft feathered sunbeams behind cfg.sun (single shared texture, 0 extra render pass)
+let sunbeamTex = null;
+function sunbeamTexture() {
+  if (sunbeamTex) return sunbeamTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.translate(128, 128);
+  const rays = 12;
+  for (let i = 0; i < rays; i++) {
+    g.save();
+    g.rotate((i / rays) * Math.PI * 2);
+    const grd = g.createLinearGradient(0, 0, 0, 126);
+    grd.addColorStop(0, 'rgba(255,248,225,0.55)');
+    grd.addColorStop(0.45, 'rgba(255,240,200,0.16)');
+    grd.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-14, 126);
+    g.lineTo(14, 126);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.userData = { shared: true };
+  sunbeamTex = t;
+  return t;
+}
 
 // soft glow sprite (camera-facing disc) for suns, lanterns and bulbs
 export function halo(hex, r, opacity = 0.6) {
@@ -303,7 +377,8 @@ export function createScene(cfg) {
       void main() {
         float y = vUv.y;
         vec3 col = mix(mix(uSky2, uSky1, smoothstep(0.0, 0.5, y)), uSky0, smoothstep(0.45, 1.0, y));
-        gl_FragColor = vec4(col, 1.0);
+        float vig = mix(0.91, 1.0, smoothstep(0.88, 0.24, length(vUv - 0.5)));
+        gl_FragColor = vec4(col * vig, 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -397,13 +472,21 @@ export function createScene(cfg) {
     m.userData = { top, haze };
     m.position.z = Lc.z;
     scene.add(m);
-    // a fairground wheel gets its ring of lights
+    // a fairground wheel gets its ring of warm glowing lights
     (Lc.deco || []).filter(([k]) => k === 'ferris').forEach(([, x, s = 1]) => {
-      const R = 1.25 * s, cy = ridgeY(Lc, x) + R + 0.35 * s, bm = basic(0xffd98a, { glow: 2.2, unique: true });
+      const R = 1.25 * s, cy = ridgeY(Lc, x) + R + 0.35 * s;
+      const bm = basic(0xffe09a, { glow: 1.4, unique: true });
+      const gm = basic(0xffd27a, { map: glowTexture(), additive: true, opacity: 0.6, unique: true });
+      const bGeo = new THREE.CircleGeometry(0.06 * s, 10);
+      const gGeo = new THREE.PlaneGeometry(0.36 * s, 0.36 * s);
       for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2, b = new THREE.Mesh(new THREE.CircleGeometry(0.06 * s, 10), bm);
-        b.position.set(x + Math.cos(a) * R, cy + Math.sin(a) * R, Lc.z + 0.02);
-        scene.add(b);
+        const a = (i / 16) * Math.PI * 2;
+        const bx = x + Math.cos(a) * R, by = cy + Math.sin(a) * R;
+        const b = new THREE.Mesh(bGeo, bm);
+        b.position.set(bx, by, Lc.z + 0.03);
+        const gl = new THREE.Mesh(gGeo, gm);
+        gl.position.set(bx, by, Lc.z + 0.02);
+        scene.add(gl, b);
       }
     });
     return m;
@@ -426,38 +509,70 @@ export function createScene(cfg) {
     front = fm;
   }
 
-  // flat paper clouds drifting slowly across the sky
+  // flat paper clouds drifting slowly across the sky with gentle vertical bob
   const clouds = (cfg.clouds || []).map(([x, y, z, sc]) => {
     const shapes = [poly([[-0.7, -0.25], [0.7, -0.25], [0.7, -0.05], [-0.7, -0.05]]), circle(0, 0.05, 0.3), circle(-0.45, -0.02, 0.23), circle(0.46, -0.01, 0.24), circle(-0.16, 0.25, 0.28), circle(0.2, 0.22, 0.27)];
-    const c = new THREE.Mesh(new THREE.ShapeGeometry(shapes, 8), basic(cfg.cloudColor ?? 0xffffff, { opacity: 0.88, unique: true }));
+    const c = new THREE.Mesh(new THREE.ShapeGeometry(shapes, 8), basic(cfg.cloudColor ?? 0xffffff, { opacity: 0.9, unique: true }));
     c.position.set(x, y, z);
     c.scale.setScalar(sc);
+    c.userData = { y0: y };
     scene.add(c);
     return c;
   });
 
+  // graceful distant paper birds gliding across daytime skies
+  const birds = [];
+  if (!cfg.stars && clouds.length > 0) {
+    const birdMat = basic(new THREE.Color(cfg.sky[0]).lerp(new THREE.Color(0x1e3a4c), 0.52), { opacity: 0.55, side: true, unique: true });
+    const wingGeo = new THREE.ShapeGeometry(poly([[0, 0], [0.22, 0.06], [0.36, -0.02], [0.16, -0.05]]), 2);
+    for (let i = 0; i < 3; i++) {
+      const b = group();
+      const wingR = new THREE.Mesh(wingGeo, birdMat);
+      const wingL = new THREE.Mesh(wingGeo, birdMat);
+      wingL.scale.x = -1;
+      b.add(wingR, wingL);
+      const y0 = 3.2 + i * 1.15;
+      b.position.set(-10 + i * 7.5, y0, -18 - i * 2.5);
+      b.scale.setScalar(0.75 + i * 0.14);
+      b.userData = { wingR, wingL, y0, speed: 0.42 + i * 0.09, phase: i * 2.1 };
+      scene.add(b);
+      birds.push(b);
+    }
+  }
+
   let sun = null;
+  let sunBeams = null;
   if (cfg.sun) {
     const s = cfg.sun;
     sun = group();
+    // soft rotating golden sunbeams behind the sun disc (1 shared texture, 0 extra pass)
+    sunBeams = new THREE.Mesh(
+      new THREE.PlaneGeometry(s.r * 9.5, s.r * 9.5),
+      basic(s.haloColor ?? s.color, { map: sunbeamTexture(), additive: true, opacity: 0.24, unique: true }),
+    );
+    sunBeams.position.z = -0.18;
     // kept just under white so the disc reads as a warm sun, not a blown-out hole
     const disc = new THREE.Mesh(new THREE.CircleGeometry(s.r, 64), basic(new THREE.Color(s.color).lerp(new THREE.Color(0xffd89a), 0.25), { glow: Math.min(s.glow ?? 1, 0.97), unique: true }));
-    const h = halo(s.haloColor ?? s.color, s.r * 3.6, Math.min(s.halo ?? 0.3, 0.3));
+    const h = halo(s.haloColor ?? s.color, s.r * 3.8, Math.min(s.halo ?? 0.32, 0.32));
     h.position.z = -0.1;
-    sun.add(h, disc);
+    sun.add(sunBeams, h, disc);
     sun.position.set(s.x, s.y, s.z ?? -30);
-    sun.userData = { disc, halo: h };
+    sun.userData = { disc, halo: h, beams: sunBeams };
     scene.add(sun);
   }
 
   let stars = null;
+  let starMeta = null;
   if (cfg.stars) {
-    const n = 180;
-    stars = new THREE.InstancedMesh(new THREE.CircleGeometry(0.05, 6), basic(0xffffff, { opacity: 0.85 }), n);
+    const n = 160;
+    stars = new THREE.InstancedMesh(new THREE.CircleGeometry(0.055, 6), basic(0xfff9e8, { opacity: 0.9 }), n);
+    starMeta = [];
     const o = new THREE.Object3D();
     for (let i = 0; i < n; i++) {
-      o.position.set(rand(-34, 34), rand(3, 22), -38);
-      o.scale.setScalar(rand(0.5, 1.6));
+      const px = rand(-34, 34), py = rand(3, 22), sc = rand(0.45, 1.5), ph = rand(0, 6.28), sp = rand(1.1, 2.8);
+      starMeta.push({ px, py, sc, ph, sp });
+      o.position.set(px, py, -38);
+      o.scale.setScalar(sc);
       o.updateMatrix();
       stars.setMatrixAt(i, o.matrix);
     }
@@ -465,12 +580,47 @@ export function createScene(cfg) {
   }
 
   const motes = cfg.motes ? new Motes(scene, cfg.motes) : null;
+  const starDummy = new THREE.Object3D();
 
   return {
     scene, sky, hemi, key, rim, ground, layers, sun, motes, front,
     update(dt, t) {
       motes?.update(dt, t);
-      clouds.forEach((c, i) => { c.position.x += dt * (0.08 + i * 0.02); if (c.position.x > 16) c.position.x = -16; });
+      clouds.forEach((c, i) => {
+        c.position.x += dt * (0.08 + i * 0.02);
+        c.position.y = c.userData.y0 + Math.sin(t * 0.45 + i * 1.7) * 0.06;
+        if (c.position.x > 16) c.position.x = -16;
+      });
+      if (front) {
+        front.rotation.z = Math.sin(t * 1.05) * 0.011;
+        front.position.x = Math.sin(t * 0.72) * 0.028;
+      }
+      if (sunBeams) {
+        sunBeams.rotation.z = t * 0.055;
+        sunBeams.material.opacity = 0.2 + Math.sin(t * 0.9) * 0.04;
+      }
+      if (birds.length) {
+        for (const b of birds) {
+          const d = b.userData;
+          b.position.x += dt * d.speed;
+          if (b.position.x > 15) b.position.x = -15;
+          b.position.y = d.y0 + Math.sin(t * 1.1 + d.phase) * 0.14;
+          const flap = Math.sin(t * 5.2 + d.phase) * 0.52;
+          d.wingR.rotation.z = flap;
+          d.wingL.rotation.z = -flap;
+        }
+      }
+      if (stars && starMeta) {
+        for (let i = 0; i < starMeta.length; i++) {
+          const m = starMeta[i];
+          const tw = 0.55 + 0.45 * Math.sin(t * m.sp + m.ph);
+          starDummy.position.set(m.px, m.py, -38);
+          starDummy.scale.setScalar(m.sc * tw);
+          starDummy.updateMatrix();
+          stars.setMatrixAt(i, starDummy.matrix);
+        }
+        stars.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }
@@ -560,6 +710,7 @@ export class Track {
       this.g.add(this.home);
     }
     this.bandMat = basic(color, { glow: 1.45, unique: true });
+    this.bandHaloMat = basic(0xffe9a6, { opacity: 0, additive: true, unique: true });
     this.setBand(lo, hi);
     this.pos = 0;
   }
@@ -567,9 +718,13 @@ export class Track {
   setBand(lo, hi) {
     if (this.band) { this.g.remove(this.band); this.band.traverse((m) => m.geometry?.dispose()); }
     const pts = Array.from({ length: 25 }, (_, i) => this.at(lo + ((hi - lo) * i) / 24));
+    const curve = new THREE.CatmullRomCurve3(pts);
     const band = new THREE.Group();
-    band.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, this.width, 14, false), this.bandMat));
+    band.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, this.width, 14, false), this.bandMat));
     for (const p of [pts[0], pts[24]]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(this.width, 14, 10), this.bandMat); cap.position.copy(p); band.add(cap); }
+    const haloTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, this.width * 2.1, 10, false), this.bandHaloMat);
+    haloTube.renderOrder = 3;
+    band.add(haloTube);
     band.renderOrder = 4;
     this.band = band;
     this.g.add(band);
@@ -591,8 +746,9 @@ export class Track {
     this.pos = pos;
     this.prog.value = damp(this.prog.value, Math.max(0, Math.min(1, pos)), 14, dt);
     if (this.dimmed) return;
-    const p = 0.5 + Math.sin(t * 3.2) * 0.5;
-    this.bandMat.color.copy(this.base).multiplyScalar(hit ? 2.2 + p * 0.3 : 1.35 + near * 0.35 + p * 0.08);
+    const p = 0.5 + Math.sin(t * 3.6) * 0.5;
+    this.bandMat.color.copy(this.base).multiplyScalar(hit ? 1.55 + p * 0.25 : 1.15 + near * 0.25 + p * 0.06);
+    this.bandHaloMat.opacity = damp(this.bandHaloMat.opacity, hit ? 0.36 + p * 0.22 : near * 0.14, 10, dt);
     if (this.home) {
       const { dot, ring } = this.home.userData;
       dot.material.opacity = home ? 0.75 + p * 0.25 : 0.55;
@@ -603,28 +759,45 @@ export class Track {
 }
 
 // ---------- effects ----------
+function starParticleGeometry() {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = i % 2 === 0 ? 0.065 : 0.024;
+    if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  s.closePath();
+  return new THREE.ShapeGeometry(s);
+}
+
 export class Burst {
   constructor(scene, n = 140) {
     this.items = [];
-    const geo = new THREE.SphereGeometry(0.04, 8, 6);
-    const palette = [C.marigold, 0xffd86b, 0xffffff, C.pink, 0x8fe3d6, 0xc7b2f2];
+    const petalGeo = new THREE.CircleGeometry(0.044, 8);
+    const starGeo = starParticleGeometry();
+    const palette = [C.marigold, 0xffd86b, 0xffffff, C.pink, 0x6ee7d8, 0xc7b2f2];
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(geo, basic(palette[i % palette.length], { glow: 1.3 }));
+      const isStar = i % 3 === 0;
+      const m = new THREE.Mesh(
+        isStar ? starGeo : petalGeo,
+        basic(palette[i % palette.length], { glow: isStar ? 1.35 : 1.1, side: true }),
+      );
       m.visible = false;
       scene.add(m);
-      this.items.push({ m, v: V(), life: 0, max: 1, spin: V() });
+      this.items.push({ m, v: V(), life: 0, max: 1, spin: V(), isStar });
     }
     this.i = 0;
   }
-  emit(pos, count = 30, { speed = 2.2, up = 2.6 } = {}) {
+  emit(pos, count = 34, { speed = 2.3, up = 2.7 } = {}) {
     for (let k = 0; k < count; k++) {
       const p = this.items[this.i++ % this.items.length];
       p.m.position.copy(pos);
-      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.6);
-      p.v.set(Math.cos(a) * s * 0.7, up * (0.4 + Math.random() * 0.8), Math.sin(a) * s * 0.3);
-      p.spin.set(rand(-8, 8), rand(-8, 8), rand(-8, 8));
+      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.65);
+      p.v.set(Math.cos(a) * s * 0.75, up * (0.42 + Math.random() * 0.85), Math.sin(a) * s * 0.35);
+      p.spin.set(rand(-8, 8), rand(-8, 8), rand(-9, 9));
       p.life = 0;
-      p.max = rand(1, 1.9);
+      p.max = rand(1.05, 1.95);
       p.m.visible = true;
     }
   }
@@ -633,12 +806,13 @@ export class Burst {
       if (!p.m.visible) continue;
       p.life += dt;
       if (p.life > p.max) { p.m.visible = false; continue; }
-      p.v.y -= 3.2 * dt;
-      p.v.multiplyScalar(1 - 1.3 * dt);
+      p.v.y -= 3.1 * dt;
+      p.v.multiplyScalar(1 - 1.25 * dt);
       p.m.position.addScaledVector(p.v, dt);
-      p.m.rotation.x += p.spin.x * dt; p.m.rotation.y += p.spin.y * dt;
+      p.m.rotation.x += p.spin.x * dt; p.m.rotation.y += p.spin.y * dt; p.m.rotation.z += p.spin.z * dt;
       const k = 1 - p.life / p.max;
-      p.m.scale.set(1.6 * k + 0.1, 0.5 * k + 0.05, k + 0.1);
+      if (p.isStar) p.m.scale.setScalar(1.35 * k + 0.15);
+      else p.m.scale.set(1.5 * k + 0.1, 0.72 * k + 0.08, 1);
     }
   }
 }
@@ -697,12 +871,18 @@ export function stringLights(scene, a, b, { sag = 0.4, n = 14, color = 0xffd27a 
   const pts = [], bulbs = [];
   for (let i = 0; i <= 30; i++) { const t = i / 30; const p = a.clone().lerp(b, t); p.y -= Math.sin(t * Math.PI) * sag; pts.push(p); }
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a3550 })));
-  const m = basic(color, { glow: 2.2, unique: true });
+  const m = basic(color, { glow: 1.35, unique: true });
+  const glowMat = basic(color, { map: glowTexture(), additive: true, opacity: 0.55, unique: true });
+  const bulbGeo = new THREE.SphereGeometry(0.036, 10, 8);
+  const glowGeo = new THREE.PlaneGeometry(0.26, 0.26);
   for (let i = 1; i < n; i++) {
     const t = i / n, p = a.clone().lerp(b, t);
     p.y -= Math.sin(t * Math.PI) * sag + 0.04;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), m);
+    const bulb = new THREE.Mesh(bulbGeo, m);
     bulb.position.copy(p);
+    const gl = new THREE.Mesh(glowGeo, glowMat);
+    gl.position.set(0, 0, -0.01);
+    bulb.add(gl);
     scene.add(bulb);
     bulbs.push(bulb);
   }
