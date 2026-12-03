@@ -926,9 +926,10 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .hud:not(.simple-on) .nav-back svg,
 .hud:not(.simple-on) .icon-btn svg { width: 19px; height: 19px; }
 .hud:not(.simple-on) .src-chip {
-  min-height: 32px; padding: 0 10px; font-size: 12.5px; font-weight: 600;
+  min-height: 32px; padding: 0 10px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
   background: #f1f5f9; box-shadow: none;
 }
+.hud:not(.simple-on) .src-chip span:empty { display: none; }
 .hud:not(.simple-on) .src-chip.ok { background: #ecfdf5; color: #15803d; }
 .hud:not(.simple-on) .src-chip.demo { background: #eff6ff; color: #2563eb; }
 

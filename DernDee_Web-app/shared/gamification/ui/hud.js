@@ -75,7 +75,7 @@ export class Hud {
     const logo = h('img', 'appbar-logo');
     logo.src = this.assetBase + 'assets/stepd-logo.png';
     logo.alt = 'StepD';
-    this.repBadge = h('div', 'rep-badge', '<span></span>');
+    this.repBadge = null;
     this.srcChip = h('button', 'src-chip', '<i></i><span></span>');
     this.srcChip.setAttribute('aria-label', 'สถานะเซนเซอร์');
     this.srcChip.onclick = () => onSensors?.();
@@ -84,7 +84,7 @@ export class Hud {
     const pause = h('button', 'icon-btn', I.pause);
     pause.setAttribute('aria-label', 'หยุดพัก');
     pause.onclick = () => this.pauseCard('pause');
-    bar.append(back, logo, this.repBadge, h('div', 'spacer'), this.srcChip, gear, pause);
+    bar.append(back, logo, h('div', 'spacer'), this.srcChip, gear, pause);
 
     const t = getUiText(this.language);
     const copy = getGameCopy(spec, this.language);
@@ -234,7 +234,10 @@ export class Hud {
     const s = this.sensorState, dev = this.source === 'device';
     const cls = 'src-chip ' + (dev ? (s?.live ? 'ok' : 'warn') : 'demo');
     if (c.className !== cls) c.className = cls;
-    setText(c.querySelector('span'), dev ? (s?.live ? t.sensorReady(s?.lowestBattery) : t.sensorWait) : t.demoMode);
+    const label = dev
+      ? (s?.live ? (s?.lowestBattery != null ? `${s.lowestBattery}%` : '') : t.sensorWait)
+      : t.demoMode;
+    setText(c.querySelector('span'), label);
   }
 
   setView(v) {
