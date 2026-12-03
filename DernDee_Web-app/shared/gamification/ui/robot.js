@@ -22,8 +22,26 @@ function loadModel(base) {
 
 const disposeTree = (root) => root.traverse((o) => {
   o.geometry?.dispose();
-  if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+  if (o.material) {
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+      m.map?.dispose?.();
+      m.dispose();
+    });
+  }
 });
+
+function contactShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  grd.addColorStop(0, 'rgba(10, 24, 34, 0.42)');
+  grd.addColorStop(0.5, 'rgba(10, 24, 34, 0.2)');
+  grd.addColorStop(1, 'rgba(10, 24, 34, 0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
 // working-muscle glows: [bone, local position, local size] in the rig's centimetres
 const MUSCLES = {
@@ -44,50 +62,79 @@ class RobotStage {
     this.canvas.className = 'robot-cv';
     this.backend = backend;
     this.base = base;
+    this.lastRenderMs = 0;
+    this.lost = false;
+    this.backgrounded = typeof document !== 'undefined' && document.hidden;
+    this._cleanups = [];
   }
 
   async init() {
-    const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+    const isKiosk = typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
     const r = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: !isIOS,
+      antialias: true,
       alpha: true,
       stencil: false,
       powerPreference: 'low-power',
     });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, isIOS ? 1 : 1.5));
-    r.shadowMap.enabled = !isIOS;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Crisp studio preview on the small intro card with zero shadow-map render pass overhead
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, isKiosk ? 1.5 : 2.0));
+    r.shadowMap.enabled = false;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(0x000000, 0);
     this.r = r;
 
+    const onLost = (e) => { e.preventDefault(); this.lost = true; };
+    this.canvas.addEventListener('webglcontextlost', onLost);
+    this._cleanups.push(() => this.canvas.removeEventListener('webglcontextlost', onLost));
+    if (typeof document !== 'undefined') {
+      const onVis = () => { this.backgrounded = document.hidden; };
+      document.addEventListener('visibilitychange', onVis);
+      this._cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+    }
+    if (typeof window !== 'undefined') {
+      const onApp = (e) => { if (typeof e?.detail?.isActive === 'boolean') this.backgrounded = !e.detail.isActive; };
+      window.addEventListener('stepd:app-state', onApp);
+      this._cleanups.push(() => window.removeEventListener('stepd:app-state', onApp));
+    }
+
     const s = (this.scene = new THREE.Scene());
     this.cam = new THREE.PerspectiveCamera(28, 1, 0.05, 40);
-    s.add(new THREE.HemisphereLight(0xe6f0f6, 0x1d2f39, 1.5));
-    const key = new THREE.DirectionalLight(0xfff4e8, 2.6);
+    s.add(new THREE.HemisphereLight(0xf0f7ff, 0x1b3344, 1.7));
+    const key = new THREE.DirectionalLight(0xfff8f0, 2.4);
     key.position.set(-2.2, 4.2, 3.2);
-    key.castShadow = !isIOS;
-    key.shadow.mapSize.set(isIOS ? 512 : 1024, isIOS ? 512 : 1024);
-    Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2.4, bottom: -0.4, near: 0.5, far: 12 });
-    key.shadow.bias = -0.0005;
-    const rim = new THREE.DirectionalLight(0x8fd6e8, 1.6);
+    const rim = new THREE.DirectionalLight(0x67e8f9, 1.8);
     rim.position.set(2.5, 2.2, -3);
-    s.add(key, key.target, rim);
+    const fill = new THREE.DirectionalLight(0xdbeafe, 0.75);
+    fill.position.set(2.2, 1.4, 2.6);
+    s.add(key, key.target, rim, fill);
 
-    // turntable with a glowing teal rim
+    // Sleek studio turntable with glowing teal rim + lightweight baked contact shadow disc
     const table = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.9, 0.07, 72), new THREE.MeshStandardMaterial({ color: 0x8d9da3, roughness: 0.55, metalness: 0.25 }));
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.86, 0.9, 0.07, 48),
+      new THREE.MeshStandardMaterial({ color: 0x7b93a0, roughness: 0.45, metalness: 0.22 }),
+    );
     top.position.y = -0.035;
-    top.receiveShadow = true;
-    const inlay = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.62, 72), new THREE.MeshBasicMaterial({ color: 0xb7c6cb }));
+    const inlay = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 0.62, 48),
+      new THREE.MeshBasicMaterial({ color: 0xbcd0d9 }),
+    );
     inlay.rotation.x = -Math.PI / 2;
     inlay.position.y = 0.001;
-    const glow = new THREE.Mesh(new THREE.TorusGeometry(0.885, 0.012, 10, 96), new THREE.MeshBasicMaterial({ color: 0x3fd6c4 }));
+    const contactShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.58, 32),
+      new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false }),
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.002;
+    const glow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.885, 0.012, 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0x2dd4bf }),
+    );
     glow.rotation.x = Math.PI / 2;
     glow.position.y = -0.004;
-    table.add(top, inlay, glow);
+    table.add(top, inlay, contactShadow, glow);
     s.add(table);
     this.props = new THREE.Group();
     s.add(this.props);
@@ -99,11 +146,12 @@ class RobotStage {
     model.traverse((o) => {
       if (o.isBone) this.bones[o.name.replace('mixamorig', '')] = o;
       if (o.isMesh) {
-        o.castShadow = true;
+        o.castShadow = false;
+        o.receiveShadow = false;
         o.frustumCulled = false;
         o.material = /Joints/i.test(o.material.name)
-          ? new THREE.MeshStandardMaterial({ color: 0x33424c, roughness: 0.45, metalness: 0.35 })
-          : new THREE.MeshStandardMaterial({ color: 0xf1f4f6, roughness: 0.42, metalness: 0.04 });
+          ? new THREE.MeshStandardMaterial({ color: 0x2c4254, roughness: 0.38, metalness: 0.32 })
+          : new THREE.MeshStandardMaterial({ color: 0xf5f8fa, roughness: 0.36, metalness: 0.05 });
       }
     });
     this.rest = {};
@@ -150,6 +198,7 @@ class RobotStage {
   attach(host) {
     host.append(this.canvas);
     this.host = host;
+    this.lastRenderMs = 0;   // paint the first frame immediately on attach
   }
 
   detach() {
@@ -160,6 +209,8 @@ class RobotStage {
   dispose() {
     this.disposed = true;
     this.detach();
+    this._cleanups.forEach((fn) => fn());
+    this._cleanups = [];
     if (this.scene) disposeTree(this.scene);
     this.glowMat?.dispose();
     try { this.r?.dispose(); } catch { /* already released */ }
@@ -273,7 +324,11 @@ class RobotStage {
   }
 
   render(t, s) {
-    if (!this.host || !this.spec) return;
+    if (!this.host || !this.spec || !this.r || this.lost || this.backgrounded || (typeof document !== 'undefined' && document.hidden)) return;
+    // Cap preview animation to smooth ~30fps to cut GPU usage in half while keeping demos fluid
+    const now = performance.now();
+    if (this.lastRenderMs && (now - this.lastRenderMs) < 32) return;
+    this.lastRenderMs = now;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     if (this._w !== w || this._h !== h) { this.r.setSize(w, h, false); this._w = w; this._h = h; }
@@ -297,15 +352,10 @@ class RobotStage {
 // The app owns one stage (created on first use, disposed with the app). get() resolves to null
 // if 3D or the model is unavailable; its canvas moves into whichever intro card is open.
 export function createRobotStageProvider(backend, base = '') {
-  const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
-  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
-  const isKiosk = typeof window !== 'undefined' && Boolean(window.__STEPD_BOX_KIOSK__);
   let p = null, stage = null, disposed = false;
   return {
     get() {
-      // Avoid allocating a second concurrent 3D WebGL context inside iOS WKWebView or StepD Box (Pi);
-      // intro cards smoothly show the animated 2D exercise pictogram instead.
-      if (disposed || isIOS || isKiosk) return Promise.resolve(null);
+      if (disposed) return Promise.resolve(null);
       p ??= (stage = new RobotStage(backend, base)).init().catch((e) => { console.warn('robot demo unavailable', e); return null; });
       return p;
     },
