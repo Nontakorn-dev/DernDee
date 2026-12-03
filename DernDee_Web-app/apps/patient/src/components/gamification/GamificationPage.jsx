@@ -6,6 +6,13 @@ import { getSensorHub } from '@shared/sensor/sensorService.js'
 import stylesheetUrl from '@shared/gamification/styles.css?url'
 import { saveExerciseSession } from './saveExerciseSession.js'
 
+function isAppleMobile() {
+  if (typeof navigator === 'undefined') return false
+  const ua = String(navigator.userAgent || '')
+  const touchMac = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1
+  return /iPhone|iPad|iPod/i.test(ua) || touchMac || globalThis.__STEPD_NATIVE__?.platform === 'ios'
+}
+
 // /therapy — choose a therapy: Free Walk and the StepD muscle games on one page. The game module is
 // self-contained (own engine and styles in a shadow root); this page gives it the app's sensor hub,
 // the signed-in patient, the Free Walk card, a way back and the session save. StrictMode mounts
@@ -49,6 +56,7 @@ export default function GamificationPage() {
       storagePrefix: `stepd.g.${patientId || 'guest'}.`,
       patient: { id: patientId, name: nameRef.current },
       deepLink: 'hash',
+      forceWebGL: isAppleMobile(),
       onExit: () => navigateRef.current('/home'),
       onSessionComplete: (record) => saveExerciseSession(record, { patientId }),
     })

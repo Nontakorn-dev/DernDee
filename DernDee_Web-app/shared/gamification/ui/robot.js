@@ -48,9 +48,16 @@ class RobotStage {
   }
 
   async init() {
-    const r = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, alpha: true, forceWebGL: this.backend === 'WebGL2' });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    r.shadowMap.enabled = true;
+    const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+    const r = new THREE.WebGPURenderer({
+      canvas: this.canvas,
+      antialias: !isIOS,
+      alpha: true,
+      forceWebGL: this.backend === 'WebGL2' || isIOS,
+    });
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, isIOS ? 1 : 2));
+    r.shadowMap.enabled = !isIOS;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.setClearColor(0x000000, 0);
     await r.init();
@@ -61,8 +68,8 @@ class RobotStage {
     s.add(new THREE.HemisphereLight(0xe6f0f6, 0x1d2f39, 1.5));
     const key = new THREE.DirectionalLight(0xfff4e8, 2.6);
     key.position.set(-2.2, 4.2, 3.2);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.castShadow = !isIOS;
+    key.shadow.mapSize.set(isIOS ? 512 : 1024, isIOS ? 512 : 1024);
     Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 2.4, bottom: -0.4, near: 0.5, far: 12 });
     key.shadow.bias = -0.0005;
     const rim = new THREE.DirectionalLight(0x8fd6e8, 1.6);
@@ -263,10 +270,14 @@ class RobotStage {
 // The app owns one stage (created on first use, disposed with the app). get() resolves to null
 // if 3D or the model is unavailable; its canvas moves into whichever intro card is open.
 export function createRobotStageProvider(backend, base = '') {
+  const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
   let p = null, stage = null, disposed = false;
   return {
     get() {
-      if (disposed) return Promise.resolve(null);
+      // Avoid allocating a second concurrent 3D WebGL context inside iOS WKWebView (prevents GPU Jetsam kills);
+      // intro cards smoothly show the animated 2D exercise pictogram instead.
+      if (disposed || isIOS) return Promise.resolve(null);
       p ??= (stage = new RobotStage(backend, base)).init().catch((e) => { console.warn('robot demo unavailable', e); return null; });
       return p;
     },

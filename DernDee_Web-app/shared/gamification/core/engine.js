@@ -3,6 +3,13 @@ import { pass, screenUV, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { createScope } from '../../lib/scope.js';
 
+function isIOSWebKit() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = String(navigator.userAgent || '');
+  const touchMac = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+  return /iPhone|iPad|iPod/i.test(ua) || touchMac;
+}
+
 // One WebGPU renderer for the whole app. Games hand it a scene; the engine owns the loop,
 // soft bloom + vignette post-processing, framing on resize, and screen projection for the HUD.
 // Coordinates from project() are relative to the host element, like the HUD's own layout.
@@ -29,17 +36,19 @@ export class Engine {
   }
 
   async init() {
-    // forceWebGL: the WebGL2 backend (older tablets / testing); otherwise WebGPU with automatic fallback
-    const r = new THREE.WebGPURenderer({ antialias: true, forceWebGL: this.forceWebGL });
+    // forceWebGL: the WebGL2 backend (required on iOS WKWebView to avoid Metal WebGPU GPUProcess crashes)
+    const useWebGL = this.forceWebGL || isIOSWebKit();
+    this.lowMemoryGpu = isIOSWebKit();
+    const r = new THREE.WebGPURenderer({ antialias: !this.lowMemoryGpu, forceWebGL: useWebGL });
     r.setPixelRatio(this.pixelRatio());
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = this.lowMemoryGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.NoToneMapping;   // paper-cut palette is painted in final colours
     await r.init();
     if (this.scope.disposed) { r.dispose(); throw new Error('engine disposed during init'); }
     this.renderer = r;
     this.backend = r.backend && r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
-    this.post = new THREE.PostProcessing(r);
+    this.post = this.lowMemoryGpu ? null : new THREE.PostProcessing(r);
     this.host.appendChild(r.domElement);
 
     // GPU device loss (WebGPU) or context loss (WebGL2): stop drawing and tell the app
@@ -104,7 +113,10 @@ export class Engine {
   // the element the patient drags on in manual mode
   get canvas() { return this.renderer?.domElement || this.surface; }
 
-  pixelRatio() { return Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1, 1.75); }
+  pixelRatio() {
+    const cap = this.lowMemoryGpu ? 1.25 : 1.75;
+    return Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1, cap);
+  }
 
   // devicePixelRatio changes when the window moves between screens or the page is zoomed
   watchDpr() {
@@ -205,19 +217,21 @@ export class Engine {
     try { await this.renderer.compileAsync(scene, this.camera); } catch (e) { /* first frame compiles anyway */ }
     // cleared (game closed) or superseded while compiling: never resurrect that scene
     if (this.scope.disposed || gen !== this.gen) return;
-    try {
-      const sp = pass(scene, this.camera);
-      const col = sp.getTextureNode('output');
-      const glow = bloom(col, 0.32, 0.5, 0.9);
-      const vignette = smoothstep(0.95, 0.3, screenUV.sub(0.5).length()).mul(0.12).add(0.88);
-      this.post.outputNode = col.add(glow).mul(vignette);
-      this.post.needsUpdate = true;
-      this._pass = sp;
-      this._bloom = glow;
-      this.postReady = true;
-    } catch (e) {
-      console.warn('post-processing off', e);
-      this.disposePost();
+    if (this.post) {
+      try {
+        const sp = pass(scene, this.camera);
+        const col = sp.getTextureNode('output');
+        const glow = bloom(col, 0.32, 0.5, 0.9);
+        const vignette = smoothstep(0.95, 0.3, screenUV.sub(0.5).length()).mul(0.12).add(0.88);
+        this.post.outputNode = col.add(glow).mul(vignette);
+        this.post.needsUpdate = true;
+        this._pass = sp;
+        this._bloom = glow;
+        this.postReady = true;
+      } catch (e) {
+        console.warn('post-processing off', e);
+        this.disposePost();
+      }
     }
     this.scene = scene;
   }
