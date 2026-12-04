@@ -1,10 +1,39 @@
 #include "power.h"
 #include "../config.h"
-#if STEPD_USE_LOWPOWER_SLEEP
+#if STEPD_USE_LOWPOWER_SLEEP || STEPD_USE_DEEP_SLEEP
 #include <ArduinoLowPower.h>
 #endif
 
 namespace stepd {
+namespace {
+
+void flashShiftOut(uint8_t data) {
+  for (int i = 7; i >= 0; --i) {
+    digitalWrite(PIN_FLASH_MOSI, (data >> i) & 1 ? HIGH : LOW);
+    digitalWrite(PIN_FLASH_CLK, HIGH);
+    delayMicroseconds(1);
+    digitalWrite(PIN_FLASH_CLK, LOW);
+    delayMicroseconds(1);
+  }
+}
+
+}  // namespace
+
+void Power::powerDownFlash() {
+  pinMode(PIN_FLASH_CS, OUTPUT);
+  pinMode(PIN_FLASH_CLK, OUTPUT);
+  pinMode(PIN_FLASH_MOSI, OUTPUT);
+  pinMode(PIN_FLASH_MISO, INPUT);
+  digitalWrite(PIN_FLASH_CS, HIGH);
+  digitalWrite(PIN_FLASH_CLK, LOW);
+  digitalWrite(PIN_FLASH_MOSI, LOW);
+  delayMicroseconds(5);
+  // 0xB9: JEDEC SPI Flash Deep Power-Down (drops onboard 4 MB flash to <1 uA)
+  digitalWrite(PIN_FLASH_CS, LOW);
+  flashShiftOut(0xB9);
+  digitalWrite(PIN_FLASH_CS, HIGH);
+  delayMicroseconds(5);
+}
 
 void Power::begin() {
   pinMode(PIN_MIC_POWER, OUTPUT);
@@ -17,6 +46,7 @@ void Power::begin() {
   digitalWrite(PIN_RF_SWITCH_SELECT, LOW);
   pinMode(PIN_USER_LED, OUTPUT);
   led(false);
+  powerDownFlash();
   analogReadResolution(12);
 }
 
@@ -42,6 +72,21 @@ void Power::sleep(uint32_t ms) {
   LowPower.sleep(ms);
 #else
   delay(ms);
+#endif
+}
+
+void Power::enterDeepSleep() {
+  led(false);
+  digitalWrite(PIN_BAT_ENABLE, LOW);
+  digitalWrite(PIN_MIC_POWER, LOW);
+  pinMode(PIN_IMU_POWER, OUTPUT);
+  digitalWrite(PIN_IMU_POWER, LOW);
+  digitalWrite(PIN_RF_SWITCH_POWER, LOW);
+  digitalWrite(PIN_RF_SWITCH_SELECT, LOW);
+  powerDownFlash();
+  delay(5);
+#if STEPD_USE_DEEP_SLEEP
+  LowPower.deepSleep();
 #endif
 }
 

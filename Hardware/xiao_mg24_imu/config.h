@@ -13,10 +13,17 @@
 #ifndef STEPD_DEBUG
 #define STEPD_DEBUG 0
 #endif
-// 1: sleep with ArduinoLowPower between loop slices (EM2). 0: plain delay() (FreeRTOS idle,
-// the core's power manager may still enter EM1/EM2). Start with 0 at bring-up, measure, then 1.
+// 1: sleep with ArduinoLowPower between loop slices (EM2). 0: plain delay() (FreeRTOS idle;
+// Silicon Labs sl_power_manager already drops into EM1/EM2 cleanly without hurting BLE timing).
 #ifndef STEPD_USE_LOWPOWER_SLEEP
 #define STEPD_USE_LOWPOWER_SLEEP 0
+#endif
+
+// 1: enter EM4 ultra-low-power deep sleep (~2 uA) after IDLE_SLEEP_MS of inactivity or stillness.
+// Wake by toggling the power switch or pressing Reset. Never enters EM4 during MIN_UPTIME_BEFORE_SLEEP_MS
+// so USB flashing is always safe.
+#ifndef STEPD_USE_DEEP_SLEEP
+#define STEPD_USE_DEEP_SLEEP 1
 #endif
 
 // 1: keep the role and a boot counter in NVM through the core's EEPROM emulation. Set 0 if the
@@ -35,6 +42,11 @@ constexpr pin_size_t PIN_RF_SWITCH_POWER = PB5;
 constexpr pin_size_t PIN_RF_SWITCH_SELECT = PB4;   // LOW = onboard ceramic antenna
 constexpr pin_size_t PIN_USER_LED = PA7;      // active LOW
 constexpr bool LED_ACTIVE_LOW = true;
+// Onboard 4 MB SPI flash (unused by firmware — sent 0xB9 Deep Power-Down at boot to save current)
+constexpr pin_size_t PIN_FLASH_CS = PA6;
+constexpr pin_size_t PIN_FLASH_CLK = PA0;
+constexpr pin_size_t PIN_FLASH_MOSI = PB0;
+constexpr pin_size_t PIN_FLASH_MISO = PB1;
 
 // ---- IMU (LSM6DS3TR-C) ----
 constexpr uint8_t IMU_ADDR_PRIMARY = 0x6A;
@@ -80,6 +92,13 @@ constexpr uint32_t RETAIN_HOLD_MS = 300000;   // then keep the ring (not samplin
 constexpr uint32_t STATUS_STREAMING_MS = 5000;
 constexpr uint32_t STATUS_IDLE_MS = 30000;
 constexpr uint32_t BATTERY_PERIOD_MS = 60000;
+// Auto deep-sleep (EM4 ~2 uA): shuts down after 10 min of idle or complete stillness
+constexpr uint32_t IDLE_SLEEP_MS = 600000;          // 10 min without BLE/activity -> EM4 deep sleep
+constexpr uint32_t NO_MOTION_SLEEP_MS = 600000;     // 10 min completely still while streaming -> EM4
+constexpr uint32_t MIN_UPTIME_BEFORE_SLEEP_MS = 30000; // never enter EM4 within 30 s of boot (USB flash safety)
+// Motion threshold while streaming (raw int16: +-8g = 4096 LSB/g, +-2000 dps = 14.3 LSB/dps)
+constexpr int32_t MOTION_GYRO_LSB = 180;      // ~12.6 deg/s on any axis counts as motion
+constexpr int32_t MOTION_ACCEL_DELTA_LSB = 260; // ~0.063 g combined delta counts as motion
 
 // ---- battery (2:1 divider, 12-bit ADC) ----
 constexpr uint16_t BAT_LOW_MV = 3400;

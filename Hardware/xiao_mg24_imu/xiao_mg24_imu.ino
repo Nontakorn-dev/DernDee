@@ -17,11 +17,14 @@
 #include "src/lsm6ds3tr.h"
 #include "src/ble_link.h"
 #include "src/power.h"
-// config.h decides (STEPD_USE_EEPROM); arduino-cli's library discovery runs the preprocessor, so
-// the conditional include is still found
+// config.h decides (STEPD_USE_EEPROM / STEPD_USE_DEEP_SLEEP); arduino-cli's library discovery
+// runs the preprocessor, so the conditional includes are still found
 #if STEPD_USE_EEPROM
 #include <EEPROM.h>
 #define STEPD_HAS_EEPROM 1
+#endif
+#if STEPD_USE_LOWPOWER_SLEEP || STEPD_USE_DEEP_SLEEP
+#include <ArduinoLowPower.h>
 #endif
 
 #if STEPD_DEBUG
@@ -55,7 +58,10 @@ bool data_overrun = false;     // FIFO overrun → next DATA packet carries SENS
 uint8_t i2c_errors = 0;
 Adv adv = Adv::Off;
 uint32_t adv_since = 0, retain_since = 0, hold_since = 0, last_status = 0, last_battery = 0, identify_until = 0;
+uint32_t last_activity_ms = 0;
 bool identifying = false;
+bool has_motion_ref = false;
+int16_t ref_ax = 0, ref_ay = 0, ref_az = 0;
 // fast connection parameters right after connect so the browser's service discovery finishes
 // quickly; dropped to the idle (low-power) set once discovery is surely done
 constexpr uint32_t CONN_SETTLE_MS = 6000;
@@ -117,9 +123,22 @@ const ConnParams& paramsFor() {
 void stopSampling(State next) {
   sampling = false;
   retaining = false;
-  imu.stop();
+  has_motion_ref = false;
+  imu.powerOff();   // cut IMU power rail (PD5 = LOW) + release I2C while idle
   state = next;
   ble.setConnParams(CONN_IDLE);
+}
+
+void enterDeepSleepNow() {
+  if (millis() < MIN_UPTIME_BEFORE_SLEEP_MS) return;   // keep USB flash window open after boot
+  LOG("deep sleep EM4");
+  stopSampling(State::Idle);
+  ble.stopAdvertising();
+  if (ble.connected()) {
+    ble.disconnect();
+    delay(40);
+  }
+  power.enterDeepSleep();
 }
 
 void park() {
@@ -131,18 +150,19 @@ void park() {
 void handleCommand(const uint8_t* p, uint8_t n) {
   const Command c = parseCommand(p, n == 0xFF ? 0 : n);
   if (!c.ok) { latched |= status_flag::kBadCmd; queueStatus(); return; }
+  if (c.op != Op::Ack && c.op != Op::GetStatus) last_activity_ms = millis();
   switch (c.op) {
     case Op::Start:
       // below the cut-off a START would only park again at the next battery check: refuse it, the
       // STATUS carries LOW_BATT and the client tells the patient to charge the sensor
-      if (battery.mv < BAT_CUTOFF_MV) { queueStatus(); break; }
+      if (battery.mv >= 2500 && battery.mv < BAT_CUTOFF_MV) { queueStatus(); break; }
       epoch = static_cast<uint8_t>(epoch + 1);
       odr = c.a;
       profile = static_cast<Profile>(c.b);
       ring.reset();
       tx.reset(0);
       retaining = false;
-      if (!imu.ok() && !imu.begin()) { state = State::ImuError; queueStatus(); break; }
+      has_motion_ref = false;
       if (!imu.start(odr)) { state = State::ImuError; queueStatus(); break; }
       sampling = true;
       state = State::Streaming;
@@ -202,6 +222,7 @@ void handle(const BleEvent& e) {
       LOG("connected");
       adv = Adv::Off;
       retaining = false;
+      last_activity_ms = millis();
       ble.preferFastPhy();   // 2M PHY: half the radio-on time per byte (the central may refuse)
       // discovery runs at the fast set; the settle check in loop() drops to CONN_IDLE after CONN_SETTLE_MS
       ble.setConnParams(sampling ? paramsFor() : CONN_REALTIME);
@@ -251,7 +272,26 @@ void drainImu(uint32_t now) {
   }
   i2c_errors = 0;
   if (overrun) { latched |= status_flag::kSensorOverrun; data_overrun = true; }
-  for (int i = 0; i < n; ++i) ring.push(drained[i]);
+  const auto iabs = [](int32_t x) { return x < 0 ? -x : x; };
+  for (int i = 0; i < n; ++i) {
+    const int16_t* v = drained[i].v;
+    if (!has_motion_ref) {
+      ref_ax = v[0]; ref_ay = v[1]; ref_az = v[2];
+      has_motion_ref = true;
+    } else {
+      const int32_t dAcc = iabs(static_cast<int32_t>(v[0]) - ref_ax)
+                         + iabs(static_cast<int32_t>(v[1]) - ref_ay)
+                         + iabs(static_cast<int32_t>(v[2]) - ref_az);
+      const bool gyroMoved = iabs(static_cast<int32_t>(v[3])) > MOTION_GYRO_LSB
+                          || iabs(static_cast<int32_t>(v[4])) > MOTION_GYRO_LSB
+                          || iabs(static_cast<int32_t>(v[5])) > MOTION_GYRO_LSB;
+      if (gyroMoved || dAcc > MOTION_ACCEL_DELTA_LSB) {
+        last_activity_ms = now;
+        ref_ax = v[0]; ref_ay = v[1]; ref_az = v[2];
+      }
+    }
+    ring.push(drained[i]);
+  }
   if (ring.takeOverflow()) { latched |= status_flag::kRingOverflow; }
 }
 
@@ -289,14 +329,19 @@ void housekeeping(uint32_t now) {
     last_battery = now;
     battery = power.readBattery();
     ble.setBattery(battery.pct);
-    if (battery.mv < BAT_CUTOFF_MV) { LOG("battery cutoff"); queueStatus(); park(); }
+    if (battery.mv >= 2500 && battery.mv < BAT_CUTOFF_MV) {
+      LOG("battery cutoff");
+      queueStatus();
+      if (STEPD_USE_DEEP_SLEEP && now >= MIN_UPTIME_BEFORE_SLEEP_MS) enterDeepSleepNow();
+      else park();
+    }
   }
   if (ble.connected() && now - last_status >= (state == State::Streaming ? STATUS_STREAMING_MS : STATUS_IDLE_MS)) queueStatus();
 
   if (!ble.connected()) {
     if (adv == Adv::Fast && now - adv_since >= ADV_FAST_MS) startAdvertising(Adv::Slow);
     else if (adv == Adv::Slow && now - adv_since >= ADV_SLOW_MS && !sampling) {
-      if (imu.ok()) imu.stop();
+      imu.powerOff();
       startAdvertising(Adv::Parked);
     }
   }
@@ -310,6 +355,14 @@ void housekeeping(uint32_t now) {
     tx.reset(0);
     state = State::Idle;
     hold_since = 0;
+  }
+  // Auto deep-sleep (EM4 ~2 uA) after 10 min of complete stillness or idle inactivity
+  if (STEPD_USE_DEEP_SLEEP && now >= MIN_UPTIME_BEFORE_SLEEP_MS) {
+    if (sampling && now - last_activity_ms >= NO_MOTION_SLEEP_MS) {
+      enterDeepSleepNow();
+    } else if (!sampling && !identifying && now - last_activity_ms >= IDLE_SLEEP_MS) {
+      enterDeepSleepNow();
+    }
   }
   // identify: blink while asked, LED off otherwise (flag, so millis() wrap can never light it)
   if (identifying && static_cast<int32_t>(identify_until - now) <= 0) identifying = false;
@@ -331,6 +384,12 @@ void setup() {
   power.begin();
   loadRole();
   if (!imu.begin()) { state = State::ImuError; LOG("imu not found"); }
+  else imu.powerOff();   // keep IMU rail OFF (~0 uA) until the app sends START
+  last_activity_ms = millis();
+  // Brief power-on flash so the user immediately sees the sensor booted and is ready to connect
+  power.led(true);
+  delay(150);
+  power.led(false);
   // the BLE stack boots on its own and reports sl_bt_evt_system_boot_id → handle(Boot)
 }
 

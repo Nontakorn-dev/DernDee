@@ -36,6 +36,7 @@ bool Lsm6ds3tr::read(uint8_t reg, uint8_t* buf, uint8_t n) {
 bool Lsm6ds3tr::begin() {
   pinMode(PIN_IMU_POWER, OUTPUT);
   digitalWrite(PIN_IMU_POWER, HIGH);
+  powered_ = true;
   delay(15);   // boot time after power-up (datasheet: 10 ms typ.)
   TwoWire* buses[] = {&Wire1, &Wire};
   const uint8_t addrs[] = {IMU_ADDR_PRIMARY, IMU_ADDR_SECONDARY};
@@ -59,7 +60,9 @@ bool Lsm6ds3tr::begin() {
 }
 
 bool Lsm6ds3tr::start(uint8_t odr) {
-  if (!bus_) return false;
+  if (!powered_ || !bus_) {
+    if (!begin()) return false;
+  }
   odr_ = odr;
   const uint8_t r = regOdr(odr);
   period_us_ = 1000000UL / hz(odr);
@@ -83,8 +86,18 @@ bool Lsm6ds3tr::restartFifo() {
 }
 
 bool Lsm6ds3tr::stop() {
-  if (!bus_) return false;
+  if (!bus_ || !powered_) return true;
   return write(kFifoCtrl5, 0x00) && write(kCtrl1Xl, 0x00) && write(kCtrl2G, 0x00);
+}
+
+void Lsm6ds3tr::powerOff() {
+  if (powered_) {
+    stop();
+    if (bus_) bus_->end();
+    powered_ = false;
+  }
+  pinMode(PIN_IMU_POWER, OUTPUT);
+  digitalWrite(PIN_IMU_POWER, LOW);
 }
 
 bool Lsm6ds3tr::readFifoWords(int16_t* words, int n) {
