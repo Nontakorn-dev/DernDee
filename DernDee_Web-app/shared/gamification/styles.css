@@ -1310,3 +1310,86 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--marigo
 .pc-note.battery { background: var(--coral-soft); color: #a8392d; }
 .pc-note.imu { background: #fff1dc; color: #8a5300; }
 .sr-fault { display: block; margin-top: 2px; font-size: 16px; font-weight: 600; color: #a8392d; }
+
+/* ======================================================================
+   iPad Portrait Harmony — matches iPhone vertical elegance inside a 740px
+   editorial frame (keeps iPhone <768px and iPad Landscape untouched)
+   ====================================================================== */
+@media (min-width: 768px) and (orientation: portrait) {
+  .hub-bar {
+    height: calc(64px + env(safe-area-inset-top, 0px));
+    padding-left: max(28px, calc(50% - 342px));
+    padding-right: max(28px, calc(50% - 342px));
+  }
+  .hub-bar .brand-logo { height: 38px; }
+  .hub-inner {
+    max-width: 740px;
+    padding-top: 26px;
+    padding-left: 28px;
+    padding-right: 28px;
+    gap: 20px;
+  }
+  .hub-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .head-text { flex: none; }
+  .hello { font-size: 14.5px; }
+  .hub-head h1 { font-size: 28px; }
+  .head-stats-card {
+    max-width: none;
+    padding: 18px 12px;
+    border-radius: 26px;
+  }
+  .stat-val-row b { font-size: 26px; }
+  .stat-lbl { font-size: 14px; }
+  .list-h { font-size: 18px; margin: 8px 0 0; }
+  .game-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .game {
+    padding: 18px 20px;
+    border-radius: 24px;
+    gap: 14px 16px;
+  }
+  .g-icon { width: 64px; height: 64px; border-radius: 18px; }
+  .g-icon svg { width: 48px; height: 48px; }
+  .g-action { font-size: 14.5px; }
+  .g-title h2 { font-size: 21px; }
+  .game .g-start {
+    min-height: 46px;
+    padding: 0 22px;
+    font-size: 16px;
+  }
+  .g-info { padding: 11px 16px; border-radius: 15px; }
+  .g-place { font-size: 17px; }
+
+  /* In-game intro sheet & bottom cue: same clean centered vertical rhythm as iPhone */
+  .intro {
+    width: min(684px, calc(100% - 48px));
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 20px 22px 24px;
+    border-radius: 28px;
+  }
+  .intro-art { min-height: 300px; }
+  .intro h2 { font-size: 26px; }
+  .intro p { font-size: 16.5px; }
+  .intro .cta { min-height: 52px; font-size: 17px; }
+  .intro .ghost-btn { min-height: 52px; font-size: 16px; }
+  .hud:not(.simple-on) .stats {
+    left: max(28px, calc(50% - 342px));
+    right: max(28px, calc(50% - 342px));
+  }
+  .cue {
+    min-width: min(560px, calc(100% - 56px));
+    max-width: min(684px, calc(100% - 56px));
+    min-height: 64px;
+    padding: 9px 22px 9px 10px;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .cue .ic { width: 48px; height: 48px; }
+  .cue .tx { font-size: 19px; }
+}

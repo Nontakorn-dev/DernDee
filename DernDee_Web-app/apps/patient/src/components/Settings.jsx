@@ -264,7 +264,7 @@ const Settings = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-4xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-4xl md:portrait:max-w-[740px] flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
@@ -273,12 +273,12 @@ const Settings = () => {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 md:portrait:h-10 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>
 
-            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-4xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 md:portrait:px-7 md:portrait:pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-4xl md:portrait:max-w-[740px] mx-auto">
                 <div className="bg-white/95 ring-1 ring-slate-900/[0.05] rounded-[24px] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-5 mb-4">
                     <div className="flex items-center gap-4">
                         <div className="w-13 h-13 p-3 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center shrink-0">

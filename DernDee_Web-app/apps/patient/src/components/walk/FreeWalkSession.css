@@ -216,6 +216,13 @@
   .walk-step-count { min-height: 5.15rem; border-radius: 1.5rem; }
   .walk-step-count__value { font-size: 2.15rem; }
 }
+@media (min-width: 768px) and (orientation: portrait) {
+  .walk-controls { padding: 1rem 1.75rem max(1.35rem, env(safe-area-inset-bottom)); }
+  .walk-controls__row { max-width: 42.75rem; gap: 1rem; }
+  .walk-controls__btn { min-height: 5.5rem; border-radius: 1.65rem; }
+  .walk-controls__ask { min-height: 6rem; }
+  .walk-step-count { min-height: 5.5rem; border-radius: 1.65rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .free-walk-session *, .free-walk-session *::after { animation: none !important; transition: none !important; }
 }

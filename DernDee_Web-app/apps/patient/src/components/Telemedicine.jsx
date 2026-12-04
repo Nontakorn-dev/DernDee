@@ -286,7 +286,7 @@ const Telemedicine = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6 flex-shrink-0">
-                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-5xl md:portrait:max-w-[740px] flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
@@ -295,12 +295,12 @@ const Telemedicine = () => {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 md:portrait:h-10 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>
 
-            <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] min-h-0">
+            <main className="flex-1 flex flex-col max-w-5xl md:portrait:max-w-[740px] mx-auto w-full p-4 sm:p-6 md:portrait:px-7 md:portrait:pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] min-h-0">
                 {!selectedDoctor ? (
                     <div className="flex-1 bg-white/95 rounded-[24px] ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-6 sm:p-8 flex flex-col items-center justify-center text-center">
                         <div className="w-14 h-14 rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3.5">

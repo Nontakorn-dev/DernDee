@@ -353,7 +353,7 @@ const DeviceConnection = () => {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-4xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-4xl md:portrait:max-w-[740px] flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate(returnTo)}
@@ -362,12 +362,12 @@ const DeviceConnection = () => {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 md:portrait:h-10 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>
 
-            <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4">
+            <main className="flex-1 w-full max-w-4xl md:portrait:max-w-[740px] mx-auto px-4 sm:px-6 md:portrait:px-7 pt-5 md:portrait:pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4 md:portrait:space-y-5">
                 <div className="flex items-center justify-between gap-3">
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -425,7 +425,7 @@ const DeviceConnection = () => {
                         </p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 md:landscape:grid-cols-2 gap-3.5 md:portrait:gap-4">
                         {summary.nodes.map((node) => (
                             <SensorCard
                                 key={node.id}

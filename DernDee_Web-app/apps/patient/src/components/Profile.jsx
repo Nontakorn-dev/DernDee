@@ -279,7 +279,7 @@ function Profile() {
     return (
         <div className="stepd-page flex flex-col">
             <header className="stepd-topbar px-4 sm:px-6">
-                <div className="mx-auto max-w-5xl flex items-center justify-between gap-3">
+                <div className="mx-auto max-w-5xl md:portrait:max-w-[740px] flex items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={() => navigate('/home')}
@@ -288,13 +288,13 @@ function Profile() {
                     >
                         <ArrowLeft className="w-[22px] h-[22px]" />
                     </button>
-                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 object-contain" />
+                    <img src={stepdeeLogo} alt="StepD" className="h-8 sm:h-9 md:portrait:h-10 object-contain" />
                     <div className="w-10" />
                 </div>
             </header>
 
             {/* Main Content */}
-            <main className="flex-1 w-full p-4 sm:p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-5xl mx-auto">
+            <main className="flex-1 w-full p-4 sm:p-6 md:portrait:px-7 md:portrait:pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-5xl md:portrait:max-w-[740px] mx-auto">
                 {/* Error and Success Messages */}
                 {error && (
                     <div className="bg-red-50 border-2 border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 flex items-center justify-between">
