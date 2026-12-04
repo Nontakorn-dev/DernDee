@@ -325,7 +325,8 @@ void transmit() {
 }
 
 void housekeeping(uint32_t now) {
-  if (now - last_battery >= BATTERY_PERIOD_MS || last_battery == 0) {
+  const uint32_t battPeriod = (!ble.connected() && adv == Adv::Parked) ? BATTERY_PARKED_MS : BATTERY_PERIOD_MS;
+  if (now - last_battery >= battPeriod || last_battery == 0) {
     last_battery = now;
     battery = power.readBattery();
     ble.setBattery(battery.pct);
@@ -356,7 +357,14 @@ void housekeeping(uint32_t now) {
     state = State::Idle;
     hold_since = 0;
   }
-  // Auto deep-sleep (EM4 ~2 uA) after 10 min of complete stillness or idle inactivity
+  // Auto low-power standby (always stays BLE-discoverable unless STEPD_USE_DEEP_SLEEP=1)
+  if (sampling && now - last_activity_ms >= NO_MOTION_STOP_MS) {
+    LOG("no motion -> park");
+    park();
+  } else if (ble.connected() && !sampling && !identifying && now - last_activity_ms >= IDLE_PARK_MS) {
+    LOG("idle -> park");
+    park();
+  }
   if (STEPD_USE_DEEP_SLEEP && now >= MIN_UPTIME_BEFORE_SLEEP_MS) {
     if (sampling && now - last_activity_ms >= NO_MOTION_SLEEP_MS) {
       enterDeepSleepNow();
@@ -372,6 +380,7 @@ void housekeeping(uint32_t now) {
 uint32_t slice() {
   if (sampling) return profile == Profile::Realtime ? SLICE_REALTIME_MS : SLICE_EFFICIENT_MS;
   if (identifying) return 50;
+  if (!ble.connected() && adv == Adv::Parked) return SLICE_PARKED_MS;
   return SLICE_IDLE_MS;
 }
 

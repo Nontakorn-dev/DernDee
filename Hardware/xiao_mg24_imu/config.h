@@ -19,11 +19,12 @@
 #define STEPD_USE_LOWPOWER_SLEEP 0
 #endif
 
-// 1: enter EM4 ultra-low-power deep sleep (~2 uA) after IDLE_SLEEP_MS of inactivity or stillness.
-// Wake by toggling the power switch or pressing Reset. Never enters EM4 during MIN_UPTIME_BEFORE_SLEEP_MS
-// so USB flashing is always safe.
+// 0 (default): stay in BLE-alive low-power Parked mode (Flash 0xB9 off, IMU rail PD5 off,
+// 1285 ms Apple-friendly advertising) so the iPad can ALWAYS wake & connect without touching
+// the power switch or Reset button, and USB flashing never locks out.
+// 1: enter EM4 shutoff (~2 uA, requires power-switch toggle or Reset to wake).
 #ifndef STEPD_USE_DEEP_SLEEP
-#define STEPD_USE_DEEP_SLEEP 1
+#define STEPD_USE_DEEP_SLEEP 0
 #endif
 
 // 1: keep the role and a boot counter in NVM through the core's EEPROM emulation. Set 0 if the
@@ -66,11 +67,11 @@ constexpr int16_t TX_POWER_DECI_DBM = 0;      // 0 dBm: plenty for a sensor on t
 constexpr uint16_t MAX_MTU = 247;
 
 // advertising: fast after boot / drop, then slow, then parked (units of 0.625 ms)
-constexpr uint32_t ADV_FAST_INTERVAL = 160;   // 100 ms
-constexpr uint32_t ADV_FAST_MS = 120000;      // 2 min fast discovery after power-on or drop
-constexpr uint32_t ADV_SLOW_INTERVAL = 800;   // 500 ms (still quick for iOS/iPadOS discovery)
-constexpr uint32_t ADV_SLOW_MS = 600000;      // 10 min, then PARKED
-constexpr uint32_t ADV_PARKED_INTERVAL = 3200; // 2 s, IMU off
+constexpr uint32_t ADV_FAST_INTERVAL = 160;    // 100 ms
+constexpr uint32_t ADV_FAST_MS = 120000;       // 2 min fast discovery after power-on or drop
+constexpr uint32_t ADV_SLOW_INTERVAL = 800;    // 500 ms
+constexpr uint32_t ADV_SLOW_MS = 180000;       // +3 min slow, then PARKED (total 5 min)
+constexpr uint32_t ADV_PARKED_INTERVAL = 2056; // 1285 ms (Apple BLE guideline sweet-spot: ultra-low power & always discoverable by iPad)
 
 // connection parameters (units of 1.25 ms; supervision timeout 10 ms)
 struct ConnParams { uint16_t min_int, max_int, latency, timeout; };
@@ -84,6 +85,7 @@ constexpr uint8_t BATCH_REALTIME = 2;
 constexpr uint32_t SLICE_EFFICIENT_MS = 180;
 constexpr uint32_t SLICE_REALTIME_MS = 20;
 constexpr uint32_t SLICE_IDLE_MS = 200;
+constexpr uint32_t SLICE_PARKED_MS = 500;     // disconnected + parked: wake 2x/s, BLE stack stays in EM2
 constexpr uint8_t MAX_PACKETS_PER_LOOP = 6;
 
 // ---- timers ----
@@ -92,10 +94,13 @@ constexpr uint32_t RETAIN_HOLD_MS = 300000;   // then keep the ring (not samplin
 constexpr uint32_t STATUS_STREAMING_MS = 5000;
 constexpr uint32_t STATUS_IDLE_MS = 30000;
 constexpr uint32_t BATTERY_PERIOD_MS = 60000;
-// Auto deep-sleep (EM4 ~2 uA): shuts down after 10 min of idle or complete stillness
-constexpr uint32_t IDLE_SLEEP_MS = 600000;          // 10 min without BLE/activity -> EM4 deep sleep
-constexpr uint32_t NO_MOTION_SLEEP_MS = 600000;     // 10 min completely still while streaming -> EM4
-constexpr uint32_t MIN_UPTIME_BEFORE_SLEEP_MS = 30000; // never enter EM4 within 30 s of boot (USB flash safety)
+constexpr uint32_t BATTERY_PARKED_MS = 300000; // check battery every 5 min when parked
+// Auto low-power standby: after 5 min of complete stillness or idle connection, cut IMU rail & park BLE
+constexpr uint32_t IDLE_PARK_MS = 300000;           // 5 min connected idle -> park (still discoverable by iPad)
+constexpr uint32_t NO_MOTION_STOP_MS = 300000;      // 5 min completely still while streaming -> cut IMU & park
+constexpr uint32_t IDLE_SLEEP_MS = 600000;          // only used if STEPD_USE_DEEP_SLEEP=1
+constexpr uint32_t NO_MOTION_SLEEP_MS = 600000;     // only used if STEPD_USE_DEEP_SLEEP=1
+constexpr uint32_t MIN_UPTIME_BEFORE_SLEEP_MS = 30000;
 // Motion threshold while streaming (raw int16: +-8g = 4096 LSB/g, +-2000 dps = 14.3 LSB/dps)
 constexpr int32_t MOTION_GYRO_LSB = 180;      // ~12.6 deg/s on any axis counts as motion
 constexpr int32_t MOTION_ACCEL_DELTA_LSB = 260; // ~0.063 g combined delta counts as motion
