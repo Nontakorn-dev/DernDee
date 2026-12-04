@@ -55,6 +55,8 @@ async function decodeClip(id) {
 let htmlAudio = null;
 let htmlAudioPrimed = false;
 let playing = null, queue = Promise.resolve(), gen = 0;
+let protectedActive = false;
+let pendingAfterProtect = null;
 const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 function getHtmlAudio() {
@@ -151,36 +153,71 @@ async function playViaWebAudio(id, mine) {
 }
 
 function speakSynth(text, interrupt) {
-  if (!synth) return;
+  if (!synth) return Promise.resolve();
   const isThai = /[\u0E00-\u0E7F]/.test(text);
   const chosen = isThai ? thVoice : (enVoice || thVoice);
-  if (!chosen) return;
-  if (interrupt) { synth.cancel(); stopClip(); gen++; }
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = chosen;
-  u.lang = chosen.lang;
-  u.rate = 0.88;
-  u.pitch = 1.02;
-  synth.speak(u);
+  if (!chosen) return Promise.resolve();
+  if (interrupt) { synth.cancel(); stopClip(); }
+  return new Promise((resolve) => {
+    let settled = false;
+    let cancelTimer = () => {};
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      cancelTimer();
+      resolve();
+    };
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = chosen;
+    u.lang = chosen.lang;
+    u.rate = 0.88;
+    u.pitch = 1.02;
+    u.onend = done;
+    u.onerror = done;
+    cancelTimer = timers.timeout(done, 8000);
+    synth.speak(u);
+  });
 }
 
-function enqueueSpeak(text, { interrupt = true } = {}) {
+function enqueueSpeak(text, { interrupt = true, protect = false } = {}) {
   const mine = interrupt ? ++gen : gen;
+  if (protect) {
+    protectedActive = true;
+    pendingAfterProtect = null;
+  } else if (interrupt) {
+    protectedActive = false;
+    pendingAfterProtect = null;
+  }
   const run = async () => {
     await load();
     if (mine !== gen || !voiceGuide.on) return;
-    const id = lineId(text);
-    if (clips?.has(id)) {
-      synth?.cancel();
-      if (interrupt) stopClip();
-      const url = `${clipsUrl()}${id}.mp3`;
-      const ok = await playViaHtmlAudio(url, mine);
-      if (!ok && mine === gen && voiceGuide.on) {
-        await playViaWebAudio(id, mine);
+    try {
+      const id = lineId(text);
+      if (clips?.has(id)) {
+        synth?.cancel();
+        if (interrupt) stopClip();
+        const url = `${clipsUrl()}${id}.mp3`;
+        const ok = await playViaHtmlAudio(url, mine);
+        if (!ok && mine === gen && voiceGuide.on) {
+          await playViaWebAudio(id, mine);
+        }
+      } else {
+        await speakSynth(text, interrupt);
       }
-      return;
+    } finally {
+      if (protect && mine === gen) {
+        protectedActive = false;
+        const next = pendingAfterProtect;
+        pendingAfterProtect = null;
+        if (next && voiceGuide.on) {
+          timers.timeout(() => {
+            if (mine === gen && voiceGuide.on && !protectedActive) {
+              enqueueSpeak(next.text, { interrupt: false, protect: false });
+            }
+          }, 180);
+        }
+      }
     }
-    speakSynth(text, interrupt);
   };
   queue = interrupt ? run().catch(() => {}) : queue.then(run).catch(() => {});
 }
@@ -206,16 +243,24 @@ export const voiceGuide = {
     store.set('voice', v ? '1' : '0');
     if (!v) this.stop();
   },
-  // slow, warm delivery; skips an identical line repeated within a few seconds
-  say(text, { interrupt = true, again = false } = {}) {
+  // slow, warm delivery; skips an identical line repeated within a few seconds.
+  // `protect: true` (praise/feedback) finishes naturally before routine cues (`respectProtect: true`) play.
+  say(text, { interrupt = true, again = false, protect = false, respectProtect = false } = {}) {
     if (!this.on || !text) return;
     const now = performance.now();
     if (!again && text === last && now - lastAt < 4000) return;
     last = text; lastAt = now;
-    enqueueSpeak(text, { interrupt });
+    if (respectProtect && protectedActive) {
+      // Keep only the latest cue while praise finishes so cues never stack up stale lines
+      pendingAfterProtect = { text };
+      return;
+    }
+    enqueueSpeak(text, { interrupt, protect });
   },
   stop() {
     gen++;
+    protectedActive = false;
+    pendingAfterProtect = null;
     queue = Promise.resolve();
     synth?.cancel();
     stopClip();

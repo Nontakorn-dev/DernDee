@@ -223,7 +223,7 @@ export class Runner {
     if (!c) return;
     const [icon, text, opt] = typeof c === 'function' ? c(this.session, extra) : c;
     const changed = this.hud.cue(icon, text, { tone: key === 'hold' ? 'hold' : key === 'great' ? 'good' : '', ...(opt || {}) });
-    if (changed && key !== 'ready') voiceGuide.say(text, { interrupt: key !== 'return' });
+    if (changed && key !== 'ready') voiceGuide.say(text, { interrupt: key !== 'return', respectProtect: true });
   }
 
   // the game value from a device frame: sensor segments (signal.fromSegments + roles) or, for hosts
@@ -401,7 +401,7 @@ export class Runner {
         const rec = s.records[s.records.length - 1];
         this.hud.setReps(Math.max(this.hud.done, s.rep), s.o.reps);
         const fb = spec.feedback ? spec.feedback(rec, s) : (rec.lower >= s.o.minLower * 0.75 ? [t.cheers[s.rep % t.cheers.length], 'good'] : [t.slower, 'warm']);
-        if (fb) { this.toast(fb[0], fb[1]); voiceGuide.say(fb[0]); }
+        if (fb) { this.toast(fb[0], fb[1]); voiceGuide.say(fb[0], { protect: true }); }
         if (fb && fb[1] === 'warm') this.streak = 0;
         break;
       }
@@ -457,7 +457,7 @@ export class Runner {
       if (this.state !== 'done') return;
       const t = getUiText(this.language);
       const copy = getGameCopy(this.spec, this.language);
-      voiceGuide.say(stars === 3 ? LINES.doneGreat : LINES.done);
+      voiceGuide.say(stars === 3 ? LINES.doneGreat : LINES.done, { respectProtect: true });
       this.hud.summary({
         stars,
         title: stars === 3 ? t.summaryGreat : stars === 2 ? t.summaryGood : t.summaryDone,
