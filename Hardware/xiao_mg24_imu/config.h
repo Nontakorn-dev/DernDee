@@ -55,14 +55,14 @@ constexpr uint16_t MAX_MTU = 247;
 
 // advertising: fast after boot / drop, then slow, then parked (units of 0.625 ms)
 constexpr uint32_t ADV_FAST_INTERVAL = 160;   // 100 ms
-constexpr uint32_t ADV_FAST_MS = 30000;
-constexpr uint32_t ADV_SLOW_INTERVAL = 1600;  // 1 s
+constexpr uint32_t ADV_FAST_MS = 120000;      // 2 min fast discovery after power-on or drop
+constexpr uint32_t ADV_SLOW_INTERVAL = 800;   // 500 ms (still quick for iOS/iPadOS discovery)
 constexpr uint32_t ADV_SLOW_MS = 600000;      // 10 min, then PARKED
 constexpr uint32_t ADV_PARKED_INTERVAL = 3200; // 2 s, IMU off
 
 // connection parameters (units of 1.25 ms; supervision timeout 10 ms)
 struct ConnParams { uint16_t min_int, max_int, latency, timeout; };
-constexpr ConnParams CONN_IDLE = {80, 160, 4, 600};       // 100–200 ms, latency 4, 6 s
+constexpr ConnParams CONN_IDLE = {48, 80, 1, 600};       // 60–100 ms, latency 1 (~160 ms command response), 6 s
 constexpr ConnParams CONN_EFFICIENT = {48, 72, 2, 600};   // 60–90 ms, latency 2
 constexpr ConnParams CONN_REALTIME = {12, 24, 0, 400};    // 15–30 ms, no latency
 

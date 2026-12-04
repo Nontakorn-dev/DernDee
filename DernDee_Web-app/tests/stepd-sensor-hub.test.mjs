@@ -251,11 +251,13 @@ test('EEPROM role auto-syncs, persists to store, emits immediately, and fresh pa
     assert.ok(await until(() => hub.summary().nodes[0]?.role === 'thighL', 4000), 'adopted thighL from EEPROM')
     assert.equal(store.getJSON('sensor.roles', {}).s1, 'thighL', 'persisted EEPROM role to local store')
     assert.ok(summaries.some((sum) => sum.nodes.some((n) => n.id === 's1' && n.role === 'thighL')), 'emitted onChange on EEPROM role sync')
-    assert.ok(await until(() => s1.dev.identifyCalls.includes(2), 3000), 'fresh pair auto-blinks LED for 2s')
+    assert.ok(await until(() => s1.dev.identifyCalls.includes(3), 3000), 'fresh pair auto-blinks LED for 3s')
+    assert.equal(await hub.identify('s1', 5), true, 'manual identify returns true when delivered')
+    assert.ok(await until(() => s1.dev.identifyCalls.includes(5), 3000), 'manual identify sends 5s blink')
 
     // Second sensor with duplicate EEPROM role must NOT steal s1's thighL
     await hub.pair()
-    assert.ok(await until(() => hub.summary().nodes.find((n) => n.id === 's2')?.state === 'connected' && s2.dev.identifyCalls.includes(2), 4000), 'second sensor connected and auto-identified')
+    assert.ok(await until(() => hub.summary().nodes.find((n) => n.id === 's2')?.state === 'connected' && s2.dev.identifyCalls.includes(3), 4000), 'second sensor connected and auto-identified')
     await sleep(200)
     assert.equal(hub.summary().nodes.find((n) => n.id === 's1')?.role, 'thighL')
     assert.equal(hub.summary().nodes.find((n) => n.id === 's2')?.role, null)

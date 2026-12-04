@@ -158,9 +158,11 @@ export async function startCapacitorScan({ onDevice, onStatus, allDevices = fals
   }
 
   onStatus?.(allDevices ? 'กำลังสแกนอุปกรณ์ BLE ทั้งหมดรอบตัว…' : 'กำลังสแกนหาเซนเซอร์ StepD MG24…');
+  // Use allowDuplicates on filtered StepD scans so iOS delivers scan-response localName updates
+  // (StepD-XXXX) and live RSSI proximity without flooding unrelated BLE traffic.
   const scanOptions = allDevices
     ? { allowDuplicates: false }
-    : { services: [SERVICE_UUID], allowDuplicates: false };
+    : { services: [SERVICE_UUID], allowDuplicates: true };
   await withTimeout(
     ble.requestLEScan(scanOptions),
     6000,
@@ -329,24 +331,25 @@ export class CapacitorBleLink {
         if (typeof ble.getServices === 'function') {
           await this.op(() => ble.getServices({ deviceId: this.deviceId }), 'services').catch(() => {});
         }
+        if (generation !== this.generation || this.closed) return;
+
+        if (typeof ble.addListener === 'function') {
+          const svc = SERVICE_UUID.toLowerCase();
+          const hData = await ble.addListener(`notification|${this.deviceId}|${svc}|${DATA_UUID.toLowerCase()}`, (ev) => {
+            if (generation === this.generation) this.onData?.(hexOrViewToUint8Array(ev?.value));
+          });
+          this._notifyHandles.push(hData);
+          const hStatus = await ble.addListener(`notification|${this.deviceId}|${svc}|${STATUS_UUID.toLowerCase()}`, (ev) => {
+            if (generation === this.generation) this.onStatus?.(hexOrViewToUint8Array(ev?.value));
+          });
+          this._notifyHandles.push(hStatus);
+        }
+
+        await this._startNotifyWithRetry(ble, DATA_UUID, 'data notify', generation);
+        await this._startNotifyWithRetry(ble, STATUS_UUID, 'status notify', generation);
+        this._subscribed = true;
       });
       if (generation !== this.generation || this.closed) return;
-
-      if (typeof ble.addListener === 'function') {
-        const svc = SERVICE_UUID.toLowerCase();
-        const hData = await ble.addListener(`notification|${this.deviceId}|${svc}|${DATA_UUID.toLowerCase()}`, (ev) => {
-          if (generation === this.generation) this.onData?.(hexOrViewToUint8Array(ev?.value));
-        });
-        this._notifyHandles.push(hData);
-        const hStatus = await ble.addListener(`notification|${this.deviceId}|${svc}|${STATUS_UUID.toLowerCase()}`, (ev) => {
-          if (generation === this.generation) this.onStatus?.(hexOrViewToUint8Array(ev?.value));
-        });
-        this._notifyHandles.push(hStatus);
-      }
-
-      await this._startNotifyWithRetry(ble, DATA_UUID, 'data notify', generation);
-      await this._startNotifyWithRetry(ble, STATUS_UUID, 'status notify', generation);
-      this._subscribed = true;
 
       // Optional battery service
       try {
@@ -363,6 +366,7 @@ export class CapacitorBleLink {
       if (this._hasConnectedOnce) this.reconnects++;
       this._hasConnectedOnce = true;
       this.attempt = 0;
+      this.writeFailures = 0;
       this.lastError = null;
       this.set('connected');
     } catch (err) {
@@ -451,11 +455,21 @@ export class CapacitorBleLink {
           throw err;
         }
       }, 'write');
+      this.writeFailures = 0;
       return true;
     } catch (err) {
       if (this.closed) return false;
       this.writeFailures++;
-      this.lastError = String(err?.message || err);
+      const msg = String(err?.message || err);
+      this.lastError = msg;
+      // Recover zombie/dropped idle links immediately instead of silently failing commands like Blink LED.
+      if (
+        writeGen === this.generation &&
+        this.state === 'connected' &&
+        (this.writeFailures >= 2 || /not connected|disconnect|timed? ?out|peripheral|invalid/i.test(msg))
+      ) {
+        this.reset();
+      }
       return false;
     }
   }

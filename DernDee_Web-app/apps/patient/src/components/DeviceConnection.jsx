@@ -41,11 +41,12 @@ function getFaultText(fault, isTh) {
     return '';
 }
 
-function SensorCard({ node, allNodes, isTh, language, identifying, onRole, onIdentify, onRemove }) {
+function SensorCard({ node, allNodes, isTh, language, identifying, onRole, onIdentify, onReconnect, onRemove }) {
     const state = getStateMeta(node.state, isTh);
     const connecting = node.state === 'connecting' || node.state === 'reconnecting';
     const isBoxNode = node.transport === 'stepd-box';
     const needsRole = node.state === 'connected' && !node.role;
+    const canReconnect = !isBoxNode && (node.state === 'reconnecting' || node.state === 'idle');
     const roleOwnerByRole = useMemo(() => {
         const map = new Map();
         for (const other of allNodes || []) {
@@ -114,27 +115,38 @@ function SensorCard({ node, allNodes, isTh, language, identifying, onRole, onIde
                 </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 mt-3.5 text-sm font-medium text-slate-600">
+            <div className="flex flex-wrap items-center gap-2.5 mt-3.5 text-sm font-medium text-slate-600">
                 {node.battery != null && (
                     <span className={`inline-flex items-center gap-1.5 ${node.lowBattery ? 'text-rose-600' : ''}`}>
                         <Battery className="w-4 h-4" /> {node.battery}%
                     </span>
                 )}
-                <button
-                    type="button"
-                    onClick={() => onIdentify(node.id)}
-                    disabled={node.state !== 'connected'}
-                    className={`ml-auto h-9 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 transition-colors ${
-                        identifying
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
-                    }`}
-                >
-                    <Radio className={`w-3.5 h-3.5 ${identifying ? 'animate-pulse' : ''}`} />
-                    {identifying
-                        ? (isTh ? 'กำลังกะพริบไฟ…' : 'Blinking LED…')
-                        : (isTh ? 'กะพริบไฟ' : 'Blink LED')}
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                    {canReconnect && (
+                        <button
+                            type="button"
+                            onClick={() => onReconnect(node.id)}
+                            className="h-9 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+                        >
+                            <RefreshCw className="w-3.5 h-3.5" /> {isTh ? 'เชื่อมใหม่' : 'Reconnect'}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => onIdentify(node.id)}
+                        disabled={node.state !== 'connected'}
+                        className={`h-9 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 transition-colors ${
+                            identifying
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                        }`}
+                    >
+                        <Radio className={`w-3.5 h-3.5 ${identifying ? 'animate-pulse' : ''}`} />
+                        {identifying
+                            ? (isTh ? 'กำลังกะพริบไฟ…' : 'Blinking LED…')
+                            : (isTh ? 'กะพริบไฟ' : 'Blink LED')}
+                    </button>
+                </div>
             </div>
 
             {node.fault && (
@@ -195,11 +207,27 @@ const DeviceConnection = () => {
         [summary.nodes],
     );
 
-    const handleIdentify = (id) => {
-        hub.identify(id);
+    const handleIdentify = async (id) => {
+        setError('');
         setIdentifyingIds((prev) => ({ ...prev, [id]: true }));
         const prevTimer = identifyTimersRef.current.get(id);
         if (prevTimer) clearTimeout(prevTimer);
+        const ok = await hub.identify(id, 5);
+        if (!ok) {
+            setIdentifyingIds((prev) => {
+                if (!prev[id]) return prev;
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+            setError(
+                isTh
+                    ? 'ส่งคำสั่งกะพริบไฟไม่สำเร็จ กำลังลองเชื่อมต่อเซนเซอร์ใหม่…'
+                    : 'Could not send blink command. Reconnecting sensor…',
+            );
+            hub.reconnect(id);
+            return;
+        }
         const timer = setTimeout(() => {
             identifyTimersRef.current.delete(id);
             setIdentifyingIds((prev) => {
@@ -208,7 +236,7 @@ const DeviceConnection = () => {
                 delete next[id];
                 return next;
             });
-        }, 3000);
+        }, 5000);
         identifyTimersRef.current.set(id, timer);
     };
 
@@ -224,7 +252,12 @@ const DeviceConnection = () => {
                         const idx = prev.findIndex((d) => d.id === dev.id);
                         if (idx >= 0) {
                             const next = [...prev];
-                            next[idx] = dev;
+                            const prevDev = prev[idx];
+                            // Keep real StepD-XXXX name if a duplicate adv packet lacks scan-response localName
+                            const bestName = /^StepD/i.test(dev.name)
+                                ? dev.name
+                                : (/^StepD/i.test(prevDev.name) ? prevDev.name : dev.name);
+                            next[idx] = { ...prevDev, ...dev, name: bestName };
                             return next;
                         }
                         return [...prev, dev];
@@ -254,10 +287,13 @@ const DeviceConnection = () => {
     }, [hub, useNativeScanner]);
 
     const handleSelectScannedDevice = async (dev) => {
-        if (nodesById.has(dev.id)) return;
+        if (nodesById.has(dev.id) || connectingAll) return;
         setScanError('');
         try {
-            await hub.connectNativeDevice(dev, { keepScanning: true, identify: true });
+            // Stop CoreBluetooth scan before connecting to avoid iOS 2.4GHz scan/connect contention
+            setScanning(false);
+            await hub.connectNativeDevice(dev, { keepScanning: false, identify: true });
+            await hub.waitConnected(dev.id, 6000);
         } catch (err) {
             setScanError(String(err?.message || err || (isTh ? 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง' : 'Connection failed. Please try again.')));
         }
@@ -265,12 +301,17 @@ const DeviceConnection = () => {
 
     const handleConnectAllScanned = async () => {
         if (unconnectedDevices.length === 0 || connectingAll) return;
+        const targets = [...unconnectedDevices];
         setScanError('');
         setConnectingAll(true);
+        setScanning(false);
         try {
-            for (const dev of unconnectedDevices) {
+            // Pause BLE scanning first and connect strictly one sensor at a time for iOS stability
+            await hub.stopNativeScan().catch(() => {});
+            for (const dev of targets) {
                 if (nodesById.has(dev.id)) continue;
-                await hub.connectNativeDevice(dev, { keepScanning: true, identify: true });
+                await hub.connectNativeDevice(dev, { keepScanning: false, identify: true });
+                await hub.waitConnected(dev.id, 6000);
             }
         } catch (err) {
             setScanError(String(err?.message || err || (isTh ? 'เชื่อมต่อบางตัวไม่สำเร็จ ลองอีกครั้ง' : 'Some sensors failed to connect. Try again.')));
@@ -395,6 +436,7 @@ const DeviceConnection = () => {
                                 identifying={Boolean(identifyingIds[node.id])}
                                 onRole={hub.setRole}
                                 onIdentify={handleIdentify}
+                                onReconnect={hub.reconnect}
                                 onRemove={hub.remove}
                             />
                         ))}

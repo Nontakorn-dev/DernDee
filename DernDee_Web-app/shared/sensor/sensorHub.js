@@ -201,7 +201,7 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
     n.link.write(encodeGetStatus());
     if (n.identifyOnConnect) {
       n.identifyOnConnect = false;
-      n.link.write(encodeIdentify(2));
+      n.link.write(encodeIdentify(3));
     }
     if (odr && (n.rx.epoch === null || n.odr !== odr)) startStream(n);
     else n.rx.onConnected();
@@ -421,12 +421,51 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       emit();
     },
 
-    identify(id) {
+    async identify(id, seconds = 5) {
       if (String(id).startsWith('box:')) {
         boxBridge.identify(id);
-        return;
+        return true;
       }
-      nodes.get(id)?.link.write(encodeIdentify(3));
+      const n = nodes.get(id);
+      if (!n || n.state !== 'connected') return false;
+      const ok = await n.link.write(encodeIdentify(seconds));
+      return ok !== false;
+    },
+
+    reconnect(id) {
+      if (String(id).startsWith('box:')) return;
+      const n = nodes.get(id);
+      if (!n) return;
+      n.link.attempt = 0;
+      if (n.state === 'connected') n.link.reset();
+      else {
+        n.link.retry?.();
+        n.link.retry = null;
+        n.link.state = 'idle';
+        n.link.connect();
+      }
+    },
+
+    waitConnected(id, timeoutMs = 6000) {
+      const n = nodes.get(id);
+      if (!n) return Promise.resolve(false);
+      if (n.state === 'connected') return Promise.resolve(true);
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (val) => {
+          if (done) return;
+          done = true;
+          unsub();
+          cancelTimer();
+          resolve(val);
+        };
+        const unsub = api.onChange(() => {
+          const cur = nodes.get(id);
+          if (!cur) finish(false);
+          else if (cur.state === 'connected') finish(true);
+        });
+        const cancelTimer = hubScope.timeout(() => finish(false), timeoutMs);
+      });
     },
 
     remove(id) {

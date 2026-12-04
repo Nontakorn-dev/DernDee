@@ -168,7 +168,11 @@ void handleCommand(const uint8_t* p, uint8_t n) {
       break;
     case Op::GetStatus: queueStatus(); break;
     case Op::SetRole: role = c.a; saveRole(); queueStatus(); break;
-    case Op::Identify: identify_until = millis() + static_cast<uint32_t>(c.a) * 1000UL; identifying = c.a > 0; break;
+    case Op::Identify:
+      identify_until = millis() + static_cast<uint32_t>(c.a) * 1000UL;
+      identifying = c.a > 0;
+      power.led(identifying);
+      break;
     case Op::Park: park(); break;
   }
 }
@@ -309,11 +313,12 @@ void housekeeping(uint32_t now) {
   }
   // identify: blink while asked, LED off otherwise (flag, so millis() wrap can never light it)
   if (identifying && static_cast<int32_t>(identify_until - now) <= 0) identifying = false;
-  power.led(identifying && ((now / 250) & 1));
+  power.led(identifying && (((identify_until - now) / 200) & 1));
 }
 
 uint32_t slice() {
   if (sampling) return profile == Profile::Realtime ? SLICE_REALTIME_MS : SLICE_EFFICIENT_MS;
+  if (identifying) return 50;
   return SLICE_IDLE_MS;
 }
 
