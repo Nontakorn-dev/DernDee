@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     AlertCircle,
@@ -6,6 +6,7 @@ import {
     ArrowRight,
     Battery,
     Bluetooth,
+    Check,
     Loader2,
     Plus,
     Radio,
@@ -40,20 +41,36 @@ function getFaultText(fault, isTh) {
     return '';
 }
 
-function SensorCard({ node, isTh, language, onRole, onIdentify, onRemove }) {
+function SensorCard({ node, allNodes, isTh, language, identifying, onRole, onIdentify, onRemove }) {
     const state = getStateMeta(node.state, isTh);
     const connecting = node.state === 'connecting' || node.state === 'reconnecting';
     const isBoxNode = node.transport === 'stepd-box';
+    const needsRole = node.state === 'connected' && !node.role;
+    const roleOwnerByRole = useMemo(() => {
+        const map = new Map();
+        for (const other of allNodes || []) {
+            if (other.id !== node.id && other.role) map.set(other.role, other.name);
+        }
+        return map;
+    }, [allNodes, node.id]);
+
     return (
         <div className="bg-white/95 rounded-[22px] ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.05)] p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3 mb-3.5">
                 <div className="min-w-0">
                     <p className="text-[17px] font-semibold text-slate-900 truncate">{node.name}</p>
-                    <span className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${state.className}`}>
-                        {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        {node.live && !connecting && <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label={isTh ? 'กำลังส่งข้อมูล' : 'Streaming'} />}
-                        {state.text}
-                    </span>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${state.className}`}>
+                            {connecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            {node.live && !connecting && <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label={isTh ? 'กำลังส่งข้อมูล' : 'Streaming'} />}
+                            {state.text}
+                        </span>
+                        {node.role && (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                                {getRoleLabel(node.role, language)}
+                            </span>
+                        )}
+                    </div>
                 </div>
                 {!isBoxNode && (
                     <button
@@ -75,13 +92,27 @@ function SensorCard({ node, isTh, language, onRole, onIdentify, onRemove }) {
                 id={`role-${node.id}`}
                 value={node.role || ''}
                 onChange={(event) => onRole(node.id, event.target.value || null)}
-                className="w-full h-11 rounded-xl border border-slate-200/90 bg-slate-50 px-3.5 text-[15px] font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                className={`w-full h-11 rounded-xl border px-3.5 text-[15px] font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none ${
+                    needsRole ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200/90 bg-slate-50'
+                }`}
             >
                 <option value="">{isTh ? '— เลือกตำแหน่ง —' : '— Select placement —'}</option>
-                {ASSIGNABLE_ROLES.map((role) => (
-                    <option key={role} value={role}>{getRoleLabel(role, language)}</option>
-                ))}
+                {ASSIGNABLE_ROLES.map((role) => {
+                    const owner = roleOwnerByRole.get(role);
+                    const baseLabel = getRoleLabel(role, language);
+                    const optionLabel = owner
+                        ? (isTh ? `${baseLabel} (ใช้อยู่กับ ${owner})` : `${baseLabel} (in use by ${owner})`)
+                        : baseLabel;
+                    return <option key={role} value={role}>{optionLabel}</option>;
+                })}
             </select>
+            {needsRole && (
+                <p className="mt-1.5 text-xs font-medium text-amber-700">
+                    {isTh
+                        ? 'แตะ “กะพริบไฟ” ด้านล่างเพื่อดูว่าเป็นตัวไหน แล้วเลือกตำแหน่งที่ติด'
+                        : 'Tap “Blink LED” below to see which sensor this is, then pick a placement'}
+                </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-3 mt-3.5 text-sm font-medium text-slate-600">
                 {node.battery != null && (
@@ -93,9 +124,16 @@ function SensorCard({ node, isTh, language, onRole, onIdentify, onRemove }) {
                     type="button"
                     onClick={() => onIdentify(node.id)}
                     disabled={node.state !== 'connected'}
-                    className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-40 transition-colors"
+                    className={`ml-auto h-9 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40 transition-colors ${
+                        identifying
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                    }`}
                 >
-                    <Radio className="w-3.5 h-3.5" /> {isTh ? 'กะพริบไฟ' : 'Blink LED'}
+                    <Radio className={`w-3.5 h-3.5 ${identifying ? 'animate-pulse' : ''}`} />
+                    {identifying
+                        ? (isTh ? 'กำลังกะพริบไฟ…' : 'Blinking LED…')
+                        : (isTh ? 'กะพริบไฟ' : 'Blink LED')}
                 </button>
             </div>
 
@@ -127,6 +165,52 @@ const DeviceConnection = () => {
     const [scanning, setScanning] = useState(false);
     const [scanError, setScanError] = useState('');
     const [foundDevices, setFoundDevices] = useState([]);
+    const [connectingAll, setConnectingAll] = useState(false);
+    const [identifyingIds, setIdentifyingIds] = useState({});
+    const identifyTimersRef = useRef(new Map());
+
+    const nodesById = useMemo(
+        () => new Map(summary.nodes.map((node) => [node.id, node])),
+        [summary.nodes],
+    );
+
+    const unconnectedDevices = useMemo(
+        () => foundDevices.filter((dev) => !nodesById.has(dev.id)),
+        [foundDevices, nodesById],
+    );
+
+    const closestUnconnectedId = useMemo(() => {
+        if (unconnectedDevices.length < 2) return null;
+        let best = null;
+        for (const dev of unconnectedDevices) {
+            if (typeof dev.rssi === 'number' && dev.rssi >= -65 && (!best || dev.rssi > best.rssi)) {
+                best = dev;
+            }
+        }
+        return best?.id || null;
+    }, [unconnectedDevices]);
+
+    const unassignedConnectedCount = useMemo(
+        () => summary.nodes.filter((node) => node.state === 'connected' && !node.role).length,
+        [summary.nodes],
+    );
+
+    const handleIdentify = (id) => {
+        hub.identify(id);
+        setIdentifyingIds((prev) => ({ ...prev, [id]: true }));
+        const prevTimer = identifyTimersRef.current.get(id);
+        if (prevTimer) clearTimeout(prevTimer);
+        const timer = setTimeout(() => {
+            identifyTimersRef.current.delete(id);
+            setIdentifyingIds((prev) => {
+                if (!prev[id]) return prev;
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+        }, 3000);
+        identifyTimersRef.current.set(id, timer);
+    };
 
     const runNativeScan = async () => {
         setScanError('');
@@ -156,19 +240,42 @@ const DeviceConnection = () => {
     const closeNativeScan = async () => {
         setScanOpen(false);
         setScanning(false);
+        setConnectingAll(false);
         await hub.stopNativeScan().catch(() => {});
     };
 
-    useEffect(() => () => {
-        if (useNativeScanner) hub.stopNativeScan().catch(() => {});
+    useEffect(() => {
+        const timers = identifyTimersRef.current;
+        return () => {
+            if (useNativeScanner) hub.stopNativeScan().catch(() => {});
+            for (const timer of timers.values()) clearTimeout(timer);
+            timers.clear();
+        };
     }, [hub, useNativeScanner]);
 
     const handleSelectScannedDevice = async (dev) => {
+        if (nodesById.has(dev.id)) return;
+        setScanError('');
         try {
-            await closeNativeScan();
-            await hub.connectNativeDevice(dev);
+            await hub.connectNativeDevice(dev, { keepScanning: true, identify: true });
         } catch (err) {
-            setError(String(err?.message || err || (isTh ? 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง' : 'Connection failed. Please try again.')));
+            setScanError(String(err?.message || err || (isTh ? 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง' : 'Connection failed. Please try again.')));
+        }
+    };
+
+    const handleConnectAllScanned = async () => {
+        if (unconnectedDevices.length === 0 || connectingAll) return;
+        setScanError('');
+        setConnectingAll(true);
+        try {
+            for (const dev of unconnectedDevices) {
+                if (nodesById.has(dev.id)) continue;
+                await hub.connectNativeDevice(dev, { keepScanning: true, identify: true });
+            }
+        } catch (err) {
+            setScanError(String(err?.message || err || (isTh ? 'เชื่อมต่อบางตัวไม่สำเร็จ ลองอีกครั้ง' : 'Some sensors failed to connect. Try again.')));
+        } finally {
+            setConnectingAll(false);
         }
     };
 
@@ -253,6 +360,17 @@ const DeviceConnection = () => {
                     </div>
                 )}
 
+                {unassignedConnectedCount > 0 && (
+                    <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 ring-1 ring-amber-200/80 p-3.5 text-sm text-amber-900 font-medium">
+                        <Radio className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600" />
+                        <span>
+                            {isTh
+                                ? `มีเซนเซอร์ ${unassignedConnectedCount} ตัวที่ยังไม่ได้เลือกตำแหน่ง — แตะ “กะพริบไฟ” เพื่อดูว่าเป็นตัวไหน แล้วเลือกตำแหน่งที่ติด`
+                                : `${unassignedConnectedCount} connected sensor${unassignedConnectedCount > 1 ? 's need' : ' needs'} a placement — tap “Blink LED” to spot which one it is`}
+                        </span>
+                    </div>
+                )}
+
                 {summary.nodes.length === 0 ? (
                     <div className="rounded-[24px] bg-white/85 ring-1 ring-slate-900/[0.05] shadow-[0_2px_12px_rgba(15,41,66,0.04)] px-6 py-12 text-center">
                         <div className="w-12 h-12 mx-auto rounded-2xl bg-sky-50 text-blue-600 flex items-center justify-center mb-3">
@@ -271,10 +389,12 @@ const DeviceConnection = () => {
                             <SensorCard
                                 key={node.id}
                                 node={node}
+                                allNodes={summary.nodes}
                                 isTh={isTh}
                                 language={language}
+                                identifying={Boolean(identifyingIds[node.id])}
                                 onRole={hub.setRole}
-                                onIdentify={hub.identify}
+                                onIdentify={handleIdentify}
                                 onRemove={hub.remove}
                             />
                         ))}
@@ -350,21 +470,89 @@ const DeviceConnection = () => {
                                     {isTh ? 'เปิดสวิตช์เซนเซอร์ใกล้ๆ เครื่อง แล้วรอสักครู่…' : 'Turn on your StepD sensor nearby and wait a moment…'}
                                 </div>
                             ) : (
-                                foundDevices.map((dev) => (
-                                    <button
-                                        key={dev.id}
-                                        type="button"
-                                        onClick={() => handleSelectScannedDevice(dev)}
-                                        className="w-full rounded-2xl bg-slate-50 hover:bg-sky-50 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
-                                    >
-                                        <p className="text-[15px] font-semibold text-slate-900 truncate">{dev.name}</p>
-                                        <span className="shrink-0 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white">
-                                            {isTh ? 'เชื่อมต่อ' : 'Connect'}
-                                        </span>
-                                    </button>
-                                ))
+                                foundDevices.map((dev) => {
+                                    const existing = nodesById.get(dev.id);
+                                    const isConnected = existing?.state === 'connected';
+                                    const isConnecting = existing && !isConnected;
+                                    const isClosest = closestUnconnectedId === dev.id;
+                                    return (
+                                        <button
+                                            key={dev.id}
+                                            type="button"
+                                            disabled={Boolean(existing)}
+                                            onClick={() => handleSelectScannedDevice(dev)}
+                                            className={`w-full rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors ${
+                                                isConnected
+                                                    ? 'bg-emerald-50/80 ring-1 ring-emerald-200/80'
+                                                    : isConnecting
+                                                        ? 'bg-sky-50/80 ring-1 ring-sky-200/80'
+                                                        : 'bg-slate-50 hover:bg-sky-50'
+                                            }`}
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <p className="text-[15px] font-semibold text-slate-900 truncate">{dev.name}</p>
+                                                    {isClosest && (
+                                                        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                                            {isTh ? 'ใกล้เครื่อง' : 'Closest'}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {isConnected && (
+                                                    <p className="text-xs font-medium text-emerald-700 mt-0.5 truncate">
+                                                        {existing.role
+                                                            ? (isTh ? `ตำแหน่ง: ${getRoleLabel(existing.role, language)}` : `Placement: ${getRoleLabel(existing.role, language)}`)
+                                                            : (isTh ? 'ไฟบนตัวเซนเซอร์กะพริบแล้ว' : 'Sensor LED blinked')}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            {isConnected ? (
+                                                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">
+                                                    <Check className="w-3.5 h-3.5" /> {isTh ? 'เชื่อมต่อแล้ว' : 'Connected'}
+                                                </span>
+                                            ) : isConnecting ? (
+                                                <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1.5 text-xs font-semibold text-sky-700">
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> {isTh ? 'กำลังเชื่อม…' : 'Connecting…'}
+                                                </span>
+                                            ) : (
+                                                <span className="shrink-0 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white">
+                                                    {isTh ? 'เชื่อมต่อ' : 'Connect'}
+                                                </span>
+                                            )}
+                                        </button>
+                                    );
+                                })
                             )}
                         </div>
+
+                        {(unconnectedDevices.length >= 2 || summary.nodes.length > 0) && (
+                            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2.5">
+                                {unconnectedDevices.length >= 2 && (
+                                    <button
+                                        type="button"
+                                        disabled={connectingAll}
+                                        onClick={handleConnectAllScanned}
+                                        className="flex-1 h-11 inline-flex items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                    >
+                                        {connectingAll && <Loader2 className="w-4 h-4 animate-spin" />}
+                                        {isTh
+                                            ? `เชื่อมต่อทั้งหมด (${unconnectedDevices.length} ตัว)`
+                                            : `Connect All (${unconnectedDevices.length})`}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={closeNativeScan}
+                                    className={`${unconnectedDevices.length >= 2 ? 'px-5' : 'w-full'} h-11 inline-flex items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                                        summary.connected > 0 && unconnectedDevices.length < 2
+                                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                    }`}
+                                >
+                                    {isTh ? 'เสร็จสิ้น' : 'Done'}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

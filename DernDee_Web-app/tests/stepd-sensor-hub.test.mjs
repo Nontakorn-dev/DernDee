@@ -228,3 +228,40 @@ test('a sensor whose connect hangs does not hold up another sensor for long', { 
     console.warn = warn
   }
 })
+
+test('EEPROM role auto-syncs, persists to store, emits immediately, and fresh pair auto-identifies (2s) without stealing roles', { timeout: 20000 }, async () => {
+  const s1 = fakeSensor('s1')
+  const s2 = fakeSensor('s2')
+  s1.dev = new MockDevice({ bootId: 0x3333, role: 2 })   // thighL stored in board EEPROM
+  s2.dev = new MockDevice({ bootId: 0x4444, role: 2 })   // duplicate thighL in EEPROM should not steal s1's role
+  const queue = [s1.device, s2.device]
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { bluetooth: { requestDevice: async () => queue.shift(), getDevices: async () => [s1.device] } },
+    configurable: true,
+  })
+  globalThis.window = { isSecureContext: true }
+  const scope = createScope('t-eeprom')
+  const mem = {}
+  const store = { getJSON: (k, f) => (k in mem ? JSON.parse(mem[k]) : f), setJSON: (k, v) => { mem[k] = JSON.stringify(v) } }
+  const summaries = []
+  const hub = createSensorHub({ scope, store })
+  hub.onChange((sum) => summaries.push(sum))
+  try {
+    await hub.pair()
+    assert.ok(await until(() => hub.summary().nodes[0]?.role === 'thighL', 4000), 'adopted thighL from EEPROM')
+    assert.equal(store.getJSON('sensor.roles', {}).s1, 'thighL', 'persisted EEPROM role to local store')
+    assert.ok(summaries.some((sum) => sum.nodes.some((n) => n.id === 's1' && n.role === 'thighL')), 'emitted onChange on EEPROM role sync')
+    assert.ok(await until(() => s1.dev.identifyCalls.includes(2), 3000), 'fresh pair auto-blinks LED for 2s')
+
+    // Second sensor with duplicate EEPROM role must NOT steal s1's thighL
+    await hub.pair()
+    assert.ok(await until(() => hub.summary().nodes.find((n) => n.id === 's2')?.state === 'connected' && s2.dev.identifyCalls.includes(2), 4000), 'second sensor connected and auto-identified')
+    await sleep(200)
+    assert.equal(hub.summary().nodes.find((n) => n.id === 's1')?.role, 'thighL')
+    assert.equal(hub.summary().nodes.find((n) => n.id === 's2')?.role, null)
+  } finally {
+    scope.dispose()
+    clearInterval(s1.timer)
+    clearInterval(s2.timer)
+  }
+})

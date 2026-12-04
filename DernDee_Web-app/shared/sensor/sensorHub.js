@@ -199,16 +199,21 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
   function onConnected(n) {
     n.lastRxAt = now();
     n.link.write(encodeGetStatus());
+    if (n.identifyOnConnect) {
+      n.identifyOnConnect = false;
+      n.link.write(encodeIdentify(2));
+    }
     if (odr && (n.rx.epoch === null || n.odr !== odr)) startStream(n);
     else n.rx.onConnected();
   }
 
-  function add(device) {
+  function add(device, { identifyOnConnect = false } = {}) {
     if (nodes.has(device.id)) return nodes.get(device.id);
     const n = {
       id: device.id, name: device.name || 'StepD', role: roles[device.id] || null, battery: null, status: null,
       state: 'idle', lastLiveAt: -Infinity, lastRxAt: -Infinity, lastPokeAt: -Infinity, lastT: null,
       tilt: new TiltTracker(), lost: 0, lastStartAt: -Infinity, rebooted: false, settling: false, odr: null,
+      identifyOnConnect,
     };
     n.rx = new Reassembler({
       now,
@@ -233,10 +238,29 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
         const prev = n.status;
         n.status = st;
         if (prev && prev.bootId !== st.bootId) n.rebooted = true;
+        const prevBattery = n.battery;
         if (st.batteryPct) n.battery = st.batteryPct;
-        if (!roles[n.id] && st.role) n.role = roleName(st.role);
+        let roleChanged = false;
+        const boardRole = st.role ? roleName(st.role) : 'none';
+        if (!roles[n.id] && boardRole !== 'none') {
+          const taken = [...nodes.values()].some((m) => m !== n && m.role === boardRole);
+          if (!taken && n.role !== boardRole) {
+            n.role = boardRole;
+            roles[n.id] = boardRole;
+            saveRoles();
+            roleChanged = true;
+          }
+        }
         const low = !!(st.flags & STATUS_FLAG.LOW_BATT), wasLow = !!(prev && prev.flags & STATUS_FLAG.LOW_BATT);
-        if (prev?.state !== st.state || low !== wasLow || st.flags & STATUS_FLAG.RING_OVERFLOW) emit();
+        if (
+          roleChanged ||
+          prevBattery !== n.battery ||
+          prev?.state !== st.state ||
+          low !== wasLow ||
+          st.flags & STATUS_FLAG.RING_OVERFLOW
+        ) {
+          emit();
+        }
       },
     });
     const LinkCtor = device.isCapacitor ? CapacitorBleLink : BleLink;
@@ -308,11 +332,11 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       if (isCapacitorBleAvailable()) {
         const device = await requestCapacitorSensor();
         ensureCapWatcher();
-        return add(device);
+        return add(device, { identifyOnConnect: true });
       }
       const ok = bleSupport();
       if (!ok.ok) throw new Error(ok.reason);
-      return add(await requestSensor());
+      return add(await requestSensor(), { identifyOnConnect: true });
     },
 
     canNativeScan() {
@@ -327,14 +351,17 @@ export function createSensorHub({ scope, store, now = () => performance.now() } 
       return stopCapacitorScan();
     },
 
-    async connectNativeDevice(device) {
-      await stopCapacitorScan();
+    async connectNativeDevice(device, { keepScanning = false, identify = true } = {}) {
+      if (!keepScanning) await stopCapacitorScan();
       ensureCapWatcher();
-      return add({
-        id: device.id,
-        name: device.name || 'StepD',
-        isCapacitor: true,
-      });
+      return add(
+        {
+          id: device.id,
+          name: device.name || 'StepD',
+          isCapacitor: true,
+        },
+        { identifyOnConnect: identify },
+      );
     },
 
     openNativeSettings() {

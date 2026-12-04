@@ -83,6 +83,7 @@ export class MockDevice {
     this.latched = 0;
     this.outbox = [];   // STATUS packets waiting to be notified
     this.tMs = 0;
+    this.identifyCalls = [];
   }
 
   get odrHz() { return odrHz(this.odr); }
@@ -141,6 +142,7 @@ export class MockDevice {
         break;
       case OP.GET_STATUS: this.queueStatus(); break;
       case OP.SET_ROLE: this.role = c.role; this.queueStatus(); break;
+      case OP.IDENTIFY: this.identifyCalls.push(c.seconds); break;
       default: break;
     }
   }
